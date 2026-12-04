@@ -1,0 +1,12 @@
+name: Pack lint
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    uses: riseongamestudio/upm/.github/workflows/pack-lint.yml@9c0b5e62cb4327e96d84d67125078c153baf3dba
+    with:
+      tooling-sha: 9c0b5e62cb4327e96d84d67125078c153baf3dba

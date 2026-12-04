@@ -1,0 +1,7 @@
+.riseon-state/
+.riseon-cache/
+/tools.meta
+/tools/**/*.meta
+/riseon-pack.json.meta
+/riseon-tooling.json.meta
+/CONTRIBUTING.md.meta
