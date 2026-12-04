@@ -1,0 +1,27 @@
+{
+    "name": "RiseOn.UI.Tests",
+    "rootNamespace": "RiseOn.UI.Tests",
+    "references": [
+        "RiseOn.UI",
+        "UniTask",
+        "RiseOn.Utils.UI",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "ODIN_INSPECTOR",
+        "UNITY_EDITOR"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

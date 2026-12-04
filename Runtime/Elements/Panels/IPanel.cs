@@ -8,6 +8,10 @@ namespace RiseOn.UI {
     /// </summary>
     public interface IPanel : IUIElement {
         protected internal UniTask BackAsync(bool isAlone);
-        protected internal void CompleteDestroyedSession();
+        internal void Attach(UIRoot root);
+        internal UISession OpenSession { get; }
+        void Close();
+        void Close(bool instant);
+        void Dispose();
     }
 }

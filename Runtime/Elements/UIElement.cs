@@ -13,13 +13,13 @@ namespace RiseOn.UI {
     [RequireComponent(typeof(CanvasGroup))]
     public abstract class UIElement : MonoBehaviour, IUIElement {
         [SerializeField, Required]
-        private RaycastBlocker transBlocker;
+        protected RaycastBlocker transBlocker;
 
         [SerializeField, SectionGroup("Transition"), LabelText("Duration"), MinValue(0f)]
-        private float transDuration = .5f;
+        protected float transDuration = .5f;
 
         [SerializeField, SectionGroup("Transition")]
-        private Transition transition = new();
+        protected Transition transition = new();
 
         [ShowInInspector, SectionGroup("Debug"), ReadOnly]
         private UIElementState state;
@@ -32,6 +32,51 @@ namespace RiseOn.UI {
 
         [NonSerialized]
         private bool isTransitionLinked;
+
+        protected virtual void Awake() {
+            if (transBlocker == null) throw new InvalidOperationException($"{name} needs a transition RaycastBlocker. Run SetupEditor on its prefab.");
+        }
+
+        protected virtual void OnDestroy() {
+            CancelTransition();
+        }
+
+        internal void ForceHidden() {
+            state = UIElementState.Hidden;
+            transProgress = 0f;
+            transBlocker.raycastTarget = false;
+            gameObject.SetActive(false);
+            CancelTransition();
+        }
+
+        internal void CancelTransition() {
+            var previous = curTransOp;
+            curTransOp = default;
+            previous.TryCancel();
+        }
+
+#if UNITY_EDITOR
+        [Button]
+        public virtual void SetupEditor() {
+            if (transBlocker == null) {
+                var child = transform.Find("TransitionBlocker");
+                if (child == null) child = new GameObject("TransitionBlocker", typeof(RectTransform)).transform;
+                child.SetParent(transform, false);
+                transBlocker = child.GetComponent<RaycastBlocker>();
+                if (transBlocker == null) transBlocker = child.gameObject.AddComponent<RaycastBlocker>();
+            }
+            var rect = (RectTransform)transBlocker.transform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.SetAsLastSibling();
+            transBlocker.raycastTarget = false;
+        }
+
+        protected virtual void Reset() {
+            SetupEditor();
+        }
+#endif
 
         public RectTransform RectTF => (RectTransform)transform;
 
@@ -97,29 +142,35 @@ namespace RiseOn.UI {
                                 .Create(@this.transProgress, target, @this.transDuration * distance)
                                 .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                                 .Bind(t => {
-                                    if (trans.IsSameAs(@this.curTransOp)) SetTransProgress(@this, trans, t);
+                                    if (exception is not null || !trans.IsSameAs(@this.curTransOp)) return;
+                                    try { SetTransProgress(@this, trans, t); }
+                                    catch (Exception ex) { exception = ex; }
                                 })
                                 .ToUniTask(token);
                         }
                     }
-                } catch (Exception ex) { exception = ex; }
+                } catch (Exception ex) { exception = exception is null ? ex : new AggregateException(exception, ex); }
 
                 var isOwner = trans.IsSameAs(@this.curTransOp);
-                if (isOwner && (exception as OperationCanceledException) != null) {
+                if (isOwner && exception is OperationCanceledException && token.IsCancellationRequested) {
                     @this.curTransOp = default;
                     trans.TrySetResult(false);
                     return;
                 }
                 if (isOwner) {
                     try {
-                        SetState(@this, isShow ? UIElementState.Shown : UIElementState.Hidden);
-                        if (!isShow) @this.gameObject.SetActive(false);
+                        var hidden = !isShow || exception is not null;
+                        SetState(@this, hidden ? UIElementState.Hidden : UIElementState.Shown);
+                        if (hidden) {
+                            @this.transProgress = 0f;
+                            @this.gameObject.SetActive(false);
+                        }
                         isOwner = trans.IsSameAs(@this.curTransOp);
                         if (isOwner) {
                             @this.curTransOp = default;
-                            if (!isShow) @this.OnHidden();
+                            if (hidden) @this.OnHidden();
                         }
-                    } catch (Exception ex) { exception ??= ex; }
+                    } catch (Exception ex) { exception = exception is null ? ex : new AggregateException(exception, ex); }
                 }
 
                 if (!isOwner && exception != null && (exception as OperationCanceledException) == null) Debug.LogException(exception, @this);
@@ -173,10 +224,13 @@ namespace RiseOn.UI {
             }
 
             public bool TryCancel() {
-                if (cts == null || tcs.Task.Status is not UniTaskStatus.Pending) return false;
+                if (cts is null || tcs.Task.Status is not UniTaskStatus.Pending) return false;
 
-                cts.Cancel();
-                tcs.TrySetResult(false);
+                try { cts.Cancel(); }
+                finally {
+                    tcs.TrySetResult(false);
+                    cts.Dispose();
+                }
                 return true;
             }
 

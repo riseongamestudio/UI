@@ -51,15 +51,25 @@ namespace RiseOn.UI {
         protected override void OnTransition(float t) {
             base.OnTransition(t);
 
-            foreach (var target in coverTargets) ApplyCoverTransition(target, 1f - t);
+            var errors = new UIErrors();
+            foreach (var target in coverTargets) {
+                try { ApplyCoverTransition(target, 1f - t); }
+                catch (Exception ex) { errors.Add(ex); }
+            }
+            errors.ThrowIfAny();
         }
 
         protected override void OnHidden() {
             base.OnHidden();
 
-            var targets = new List<IPanel>(coverTargets);
-            coverTargets.Clear();
-            foreach (var target in targets) ApplyCoverTransition(target, 1f);
+            var errors = new UIErrors();
+            try {
+                foreach (var target in coverTargets) {
+                    try { ApplyCoverTransition(target, 1f); }
+                    catch (Exception ex) { errors.Add(ex); }
+                }
+            } finally { coverTargets.Clear(); }
+            errors.ThrowIfAny();
         }
 
         private void ApplyCoverTransition(IPanel target, float t) {

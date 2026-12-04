@@ -24,7 +24,7 @@ Package `com.riseon.ui`, namespace `RiseOn.UI`. Nội dung giới thiệu sẽ �
 | `com.riseon.utils.ui` 1.1.0 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích UI |
 | `com.riseon.serializables` 2.0.2 | Tự cài theo `package.json`, từ registry RiseOn | Dữ liệu map có thể serialize |
 | `com.unity.ugui` 2.0.0 | Tự cài theo `package.json`, đi kèm Unity Editor | Thành phần uGUI và prefab UI |
-| `com.unity.inputsystem` 1.19.0 | Tự cài theo `package.json`, từ Unity Registry | Đọc input trong UIManager |
+| `com.unity.inputsystem` 1.19.0 | Tự cài theo `package.json`, từ Unity Registry | Đọc input Back |
 | TextMesh Pro Essential Resources (`Window > TextMeshPro > Import TMP Essential Resources`) | Cài tay trong project | Prefab Page/Popup của pack dùng font LiberationSans SDF |
 | [Odin Inspector](https://odininspector.com) | Cài tay từ Asset Store | Thuộc tính Inspector của pack |
 
@@ -75,15 +75,53 @@ https://github.com/riseongamestudio/UI.git
 
 ## Tổng quan
 
-Nội dung sẽ được bổ sung trong các giai đoạn sau.
+`UISdk` là điểm truy cập tạo panel và điều hướng. Root Overlay tự được tạo trước scene đầu tiên,
+được giữ qua các scene và chứa bảy `UILayer`. Phase 2 dùng Stack và Blocker; các lớp còn lại đang rỗng.
+Người tạo instance chịu trách nhiệm gọi `Dispose()` khi không còn dùng.
+
+Đăng ký mỗi kiểu panel bằng một prefab trong `elements` của asset `UISettings` tại
+`Resources/RiseOnUISettings.asset`. Không có asset thì dùng cấu hình rỗng và root mặc định của pack.
+Có thể chỉ định root prefab riêng, với đúng một lớp cho mỗi `UILayerKind`; root sai lớp sẽ được thay bằng root mặc định.
+Chỉ hỗ trợ Canvas Screen Space - Overlay. Scene tích hợp tự cung cấp EventSystem.
+Trang cấu hình sẽ được bổ sung ở giai đoạn sau.
 
 ## Hướng dẫn nhanh
 
-Nội dung sẽ được bổ sung trong các giai đoạn sau.
+Tạo prefab của lớp kế thừa `Popup<TResult>` hoặc `Page<TResult>`, chạy nút `SetupEditor`
+để gán transition blocker, rồi đăng ký prefab trong settings. Ví dụ với một `ChoicePopup : Popup<int>` đã đăng ký:
+
+```csharp
+var popup = await UISdk.CreateAsync<ChoicePopup>(ct);
+try {
+    var session = popup.Open();
+    await session.Shown;
+    // The popup's buttons call Close(value) or Close().
+    var result = await session.Result;
+    await session.Hidden;
+} finally {
+    popup.Dispose();
+}
+```
+
+`Result` hoàn tất ngay khi đóng; `Shown` và `Hidden` trả false khi bị ngắt. Mỗi lần mở lại tạo session mới.
+`OnOpen`, `OnClose` và `OpenToken` phục vụ công việc theo vòng mở; Close hủy token trước OnClose.
+`UISdk.Top`, `IsOpen<TPanel>()` và `CloseAll(until, instant)` truy vấn/đóng stack; `until` không bị đóng.
+`using var block = UISdk.BlockInput();` chặn chạm và Back đến khi mọi handle đã nhả.
+`UISdk.BackAsync()` phân phát Back; Page một mình giữ nguyên. `InstantTransitions` chỉ dành cho test.
+Hướng dẫn đầy đủ sẽ được bổ sung ở Phase 7.
 
 ## Thành phần
 
-Nội dung sẽ được bổ sung trong các giai đoạn sau.
+| Thành phần | Vai trò |
+|---|---|
+| [UISdk, InputBlock](Runtime/UISdk.cs) | Tạo panel, điều hướng, truy vấn stack và chặn input |
+| [UIRoot](Runtime/UIRoot.cs) | Root nội bộ, khởi tạo và quản lý stack |
+| [UISettings](Runtime/UISettings.cs) | Asset đăng ký prefab và Back action |
+| [UILayer](Runtime/Layers/UILayer.cs), [UILayerKind](Runtime/Layers/UILayerKind.cs) | Đánh dấu bảy lớp, giữ thứ tự vẽ do prefab đặt |
+| [Root prefab](Runtime/Resources/RiseOnUIRoot.prefab) | Canvas Overlay mặc định, không chứa EventSystem |
+| [UIElement](Runtime/Elements/UIElement.cs) | Transition và blocker trong lúc chuyển |
+| [Panel](Runtime/Elements/Panels/Panel.cs), [UISession](Runtime/Elements/Panels/UISession.cs) | Vòng đời, token và kết quả |
+| [Page](Runtime/Elements/Panels/Page/Page.cs), [Popup](Runtime/Elements/Panels/Popup/Popup.cs) | Trang che panel bên dưới và popup |
 
 ## Lịch sử thay đổi
 
