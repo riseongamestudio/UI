@@ -27,8 +27,8 @@ namespace RiseOn.UI.Tests {
             pagePrefab.SetActive(false);
             var page = pagePrefab.AddComponent<TestPage>();
             page.Configure(.08f);
-            settings.elements.Add(popup);
-            settings.elements.Add(page);
+            settings.testPrefabs.Add(popup);
+            settings.testPrefabs.Add(page);
             UIRoot.OverrideForTests(settings);
             UISdk.InstantTransitions = true;
             yield return null;
@@ -194,9 +194,7 @@ namespace RiseOn.UI.Tests {
             var first = UISdk.BlockInput();
             var copy = first;
             var second = UISdk.BlockInput();
-            foreach (var layer in UIRoot.Current.GetComponentsInChildren<UILayer>()) {
-                if (layer.Kind is UILayerKind.Blocker) Assert.That(layer.GetComponent<RaycastBlocker>().raycastTarget, Is.True);
-            }
+            Assert.That(UIRoot.Current.raycastBlocker.raycastTarget, Is.True);
             await UISdk.BackAsync();
             panel.Back();
             Assert.That(panel.BackCount, Is.Zero);
@@ -293,10 +291,7 @@ namespace RiseOn.UI.Tests {
             catch (OperationCanceledException) { canceled = true; }
             Assert.That(canceled, Is.True);
             await UniTask.NextFrame();
-            var layers = UIRoot.Current.GetComponentsInChildren<UILayer>();
-            foreach (var layer in layers) {
-                if (layer.Kind is UILayerKind.Stack) Assert.That(layer.transform.childCount, Is.Zero);
-            }
+            Assert.That(UIRoot.Current.panel.transform.childCount, Is.Zero);
         });
 
         [UnityTest]
@@ -359,28 +354,13 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
-        public IEnumerator InvalidCustomRootFallsBackAndReportsEachMissingKind() => UniTask.ToCoroutine(async () => {
-            var invalid = new GameObject("InvalidRoot", typeof(RectTransform));
-            settings.rootPrefab = invalid;
-            for (var i = 0; i <= (int)UILayerKind.FloatTextTop; i++) {
-                var kind = (UILayerKind)i;
-                LogAssert.Expect(LogType.Error, $"UI root InvalidRoot requires exactly one {kind} layer; found 0 (missing or duplicate).");
-            }
-            UIRoot.OverrideForTests(settings);
-            Assert.That(UIRoot.Current.GetComponentsInChildren<UILayer>().Length, Is.EqualTo(7));
-            settings.rootPrefab = null;
-            Object.Destroy(invalid);
-            await UniTask.Yield();
-        });
-
-        [UnityTest]
         public IEnumerator DuplicateRegistrationKeepsFirstPrefab() => UniTask.ToCoroutine(async () => {
             var secondPrefab = Object.Instantiate(popupPrefab);
             secondPrefab.name = "SecondPopupTemplate";
             popupPrefab.GetComponent<TestPopup>().PrefabMarker = 17;
             secondPrefab.GetComponent<TestPopup>().PrefabMarker = 93;
             try {
-                settings.elements.Add(secondPrefab.GetComponent<TestPopup>());
+                settings.testPrefabs.Add(secondPrefab.GetComponent<TestPopup>());
                 LogAssert.Expect(LogType.Error, $"UISettings registers {typeof(TestPopup).FullName} more than once; keeping the first prefab.");
                 UIRoot.OverrideForTests(settings);
                 var panel = await UISdk.CreateAsync<TestPopup>();
@@ -388,7 +368,7 @@ namespace RiseOn.UI.Tests {
                 Assert.That(panel.PrefabMarker, Is.EqualTo(17));
                 panel.Dispose();
             } finally {
-                settings.elements.Remove(secondPrefab.GetComponent<TestPopup>());
+                settings.testPrefabs.Remove(secondPrefab.GetComponent<TestPopup>());
                 Object.Destroy(secondPrefab);
             }
         });
@@ -403,7 +383,7 @@ namespace RiseOn.UI.Tests {
                 var error = Assert.Throws<AggregateException>(() => UISdk.BlockInput());
                 Assert.That(error.Flatten().InnerExceptions.Count, Is.EqualTo(2));
                 Assert.That(UISdk.IsInputBlocked, Is.False);
-                AssertInputBlocker(false);
+                AssertRaycastBlocker(false);
             } finally { UISdk.InputBlockedChanged -= listener; }
             await UISdk.BackAsync();
             Assert.That(panel.CloseCount, Is.EqualTo(1));
@@ -412,11 +392,11 @@ namespace RiseOn.UI.Tests {
             try {
                 Assert.Throws<InvalidOperationException>(lease.Dispose);
                 Assert.That(UISdk.IsInputBlocked, Is.False);
-                AssertInputBlocker(false);
+                AssertRaycastBlocker(false);
                 Assert.DoesNotThrow(lease.Dispose);
             } finally { UISdk.InputBlockedChanged -= listener; }
-            using (UISdk.BlockInput()) AssertInputBlocker(true);
-            AssertInputBlocker(false);
+            using (UISdk.BlockInput()) AssertRaycastBlocker(true);
+            AssertRaycastBlocker(false);
             panel.Dispose();
         });
 
@@ -432,11 +412,11 @@ namespace RiseOn.UI.Tests {
             try {
                 Assert.Throws<InvalidOperationException>(() => UISdk.BlockInput());
                 Assert.That(UISdk.IsInputBlocked, Is.True);
-                AssertInputBlocker(true);
+                AssertRaycastBlocker(true);
             } finally { UISdk.InputBlockedChanged -= listener; }
             nested.Dispose();
             Assert.That(UISdk.IsInputBlocked, Is.False);
-            AssertInputBlocker(false);
+            AssertRaycastBlocker(false);
             await UniTask.CompletedTask;
         });
 
@@ -521,26 +501,6 @@ namespace RiseOn.UI.Tests {
             Assert.That(await session.Hidden, Is.True);
             Assert.That(UISdk.Top, Is.Null);
             panel.Dispose();
-        });
-
-        [UnityTest]
-        public IEnumerator InvalidDuplicateLayerFallsBackUsingEnumKinds() => UniTask.ToCoroutine(async () => {
-            var invalid = Object.Instantiate(Resources.Load<GameObject>(UIRoot.PrefabResourceName));
-            invalid.name = "DuplicateLayerRoot";
-            var layers = invalid.GetComponentsInChildren<UILayer>(true);
-            Object.Instantiate(layers[^1].gameObject, invalid.transform);
-            settings.rootPrefab = invalid;
-            try {
-                LogAssert.Expect(LogType.Error, $"UI root DuplicateLayerRoot requires exactly one {UILayerKind.FloatTextTop} layer; found 2 (missing or duplicate).");
-                UIRoot.OverrideForTests(settings);
-                Assert.That(UIRoot.Current.GetComponentsInChildren<UILayer>(true).Length, Is.EqualTo((int)UILayerKind.FloatTextTop + 1));
-                var panel = await UISdk.CreateAsync<TestPopup>();
-                Assert.That(await panel.Open().Shown, Is.True);
-                panel.Dispose();
-            } finally {
-                settings.rootPrefab = null;
-                Object.Destroy(invalid);
-            }
         });
 
         [UnityTest]
@@ -789,7 +749,7 @@ namespace RiseOn.UI.Tests {
             var first = new List<bool>();
             var last = new List<bool>();
             Action<bool> failing = blocked => {
-                AssertInputBlocker(UISdk.IsInputBlocked);
+                AssertRaycastBlocker(UISdk.IsInputBlocked);
                 if (blocked) throw new InvalidOperationException("input true failed");
             };
             UISdk.InputBlockedChanged += first.Add;
@@ -800,7 +760,7 @@ namespace RiseOn.UI.Tests {
                 CollectionAssert.AreEqual(new[] { true, false }, first);
                 CollectionAssert.AreEqual(first, last);
                 Assert.That(UISdk.IsInputBlocked, Is.False);
-                AssertInputBlocker(false);
+                AssertRaycastBlocker(false);
             } finally {
                 UISdk.InputBlockedChanged -= first.Add;
                 UISdk.InputBlockedChanged -= failing;
@@ -817,7 +777,7 @@ namespace RiseOn.UI.Tests {
             Action<bool> listener = blocked => {
                 first.Add(blocked);
                 if (!blocked) nested = UISdk.BlockInput();
-                AssertInputBlocker(UISdk.IsInputBlocked);
+                AssertRaycastBlocker(UISdk.IsInputBlocked);
             };
             UISdk.InputBlockedChanged += listener;
             UISdk.InputBlockedChanged += second.Add;
@@ -827,7 +787,7 @@ namespace RiseOn.UI.Tests {
                 CollectionAssert.AreEqual(new[] { true, false, true }, first);
                 CollectionAssert.AreEqual(first, second);
                 Assert.That(UISdk.IsInputBlocked, Is.True);
-                AssertInputBlocker(true);
+                AssertRaycastBlocker(true);
                 lease.Dispose();
                 Assert.That(second.Count, Is.EqualTo(3));
             } finally {
@@ -853,7 +813,7 @@ namespace RiseOn.UI.Tests {
                 Assert.That(error.Flatten().InnerExceptions.Count, Is.EqualTo(4));
                 CollectionAssert.AreEqual(new[] { true, false }, changes);
                 Assert.That(UISdk.IsInputBlocked, Is.False);
-                AssertInputBlocker(false);
+                AssertRaycastBlocker(false);
             } finally {
                 UISdk.InputBlockedChanged -= first;
                 UISdk.InputBlockedChanged -= second;
@@ -862,29 +822,8 @@ namespace RiseOn.UI.Tests {
             await UniTask.CompletedTask;
         });
 
-        private static void AssertInputBlocker(bool blocked) {
-            foreach (var layer in UIRoot.Current.GetComponentsInChildren<UILayer>(true)) {
-                if (layer.Kind is UILayerKind.Blocker) Assert.That(layer.GetComponent<RaycastBlocker>().raycastTarget, Is.EqualTo(blocked));
-            }
-        }
-
-        [Test]
-        public void RootPrefabHasOverlayAndSevenStretchedLayers() {
-            var root = UIRoot.Current;
-            Assert.That(root.GetComponent<Canvas>().renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
-            Assert.That(root.GetComponent<CanvasScaler>(), Is.Not.Null);
-            Assert.That(root.GetComponent<GraphicRaycaster>(), Is.Not.Null);
-            var layers = root.GetComponentsInChildren<UILayer>();
-            Assert.That(layers.Length, Is.EqualTo(7));
-            for (var i = 0; i < layers.Length; i++) {
-                Assert.That((int)layers[i].Kind, Is.EqualTo(i));
-                var rect = (RectTransform)layers[i].transform;
-                Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero));
-                Assert.That(rect.anchorMax, Is.EqualTo(Vector2.one));
-                Assert.That(rect.offsetMin, Is.EqualTo(Vector2.zero));
-                Assert.That(rect.offsetMax, Is.EqualTo(Vector2.zero));
-            }
-            Assert.That(root.GetComponentInChildren<UnityEngine.EventSystems.EventSystem>(), Is.Null);
+        private static void AssertRaycastBlocker(bool blocked) {
+            Assert.That(UIRoot.Current.raycastBlocker.raycastTarget, Is.EqualTo(blocked));
         }
     }
 }

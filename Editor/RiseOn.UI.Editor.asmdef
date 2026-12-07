@@ -1,0 +1,26 @@
+{
+    "name": "RiseOn.UI.Editor",
+    "rootNamespace": "RiseOn.UI.Editor",
+    "references": [
+        "RiseOn.UI",
+        "RiseOn.Utils",
+        "RiseOn.Utils.Editor",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ODIN_INSPECTOR"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

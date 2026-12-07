@@ -7,7 +7,11 @@
         "RiseOn.Utils.UI",
         "UnityEngine.UI",
         "UnityEngine.TestRunner",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "RiseOn.UI.Editor",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

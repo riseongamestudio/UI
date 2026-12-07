@@ -24,8 +24,8 @@ namespace RiseOn.UI.Tests {
             pagePrefab.SetActive(false);
             var page = pagePrefab.AddComponent<TestPage>();
             page.Configure(.08f);
-            settings.elements.Add(popup);
-            settings.elements.Add(page);
+            settings.testPrefabs.Add(popup);
+            settings.testPrefabs.Add(page);
             UIRoot.OverrideForTests(settings);
             UISdk.InstantTransitions = true;
             yield return null;

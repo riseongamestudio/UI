@@ -8,17 +8,27 @@ using UnityEngine.InputSystem;
 using UnityEngine.Pool;
 
 namespace RiseOn.UI {
+    /// <summary>The root of the UI: one Canvas per layer, held by reference so a game's root prefab can order, rename or add objects around them.<br/>
+    /// The layers are listed from bottom to top, the order of their sorting orders in the package prefab.</summary>
     internal sealed class UIRoot : MonoBehaviour {
         internal const string PrefabResourceName = "RiseOnUIRoot";
         private static UIRoot instance;
 
+        [SerializeField] internal Canvas floatTextLow;
+        [SerializeField] internal Canvas hud;
+        [SerializeField] internal Canvas panel;
+        [SerializeField] internal Canvas toast;
+        [SerializeField] internal Canvas busyIndicator;
+        /// <summary>The raycast-blocking layer, with its own Canvas on the same GameObject; it takes clicks while input is blocked.</summary>
+        [SerializeField] internal RaycastBlocker raycastBlocker;
+        [SerializeField] internal Canvas floatTextHigh;
+
         private readonly Dictionary<Type, UIElement> prefabs = new();
+        private readonly Dictionary<IPanel, UIAssetLease> instanceLeases = new();
         private readonly List<IPanel> livePanels = new();
         private readonly List<IPanel> openPanels = new();
         private readonly Dictionary<IPanel, IPage> coverers = new();
         private readonly HashSet<long> inputBlocks = new();
-        private Transform stack;
-        private RaycastBlocker inputBlocker;
         private InputAction backAction;
         private long nextBlockId;
         private bool dispatchingBack;
@@ -33,6 +43,9 @@ namespace RiseOn.UI {
             }
         }
 
+        internal UIResources Catalog { get; private set; }
+
+        internal int LivePanelCount => livePanels.Count;
         internal IPanel Top => openPanels.Count is 0 ? null : openPanels[^1];
         internal bool IsInputBlocked => inputBlocks.Count is not 0;
         internal bool InstantTransitions { get; set; }
@@ -63,28 +76,53 @@ namespace RiseOn.UI {
             CreateRoot(settings);
         }
 
+        /// <summary>The layers from bottom to top, with the name of the field that holds each.</summary>
+        internal (string Name, Canvas Canvas)[] Layers() {
+            return new[] {
+                (nameof(floatTextLow), floatTextLow), (nameof(hud), hud), (nameof(panel), panel), (nameof(toast), toast),
+                (nameof(busyIndicator), busyIndicator), (nameof(raycastBlocker), raycastBlocker != null ? raycastBlocker.GetComponent<Canvas>() : null), (nameof(floatTextHigh), floatTextHigh)
+            };
+        }
+
+        /// <summary>What makes a root prefab unusable, one message for each, naming the field.<br/>
+        /// The root object must hold a <see cref="UIRoot"/>, every layer must be set and inside the root, and the raycastBlocker must have its own Canvas on the same GameObject.<br/>
+        /// The order of the layers is not checked: a game may order them as it needs.</summary>
+        internal static IEnumerable<string> Problems(GameObject root) {
+            var ui = root.GetComponent<UIRoot>();
+            if (ui == null) {
+                yield return $"The root object {root.name} has no {nameof(UIRoot)} component.";
+                yield break;
+            }
+            foreach (var (name, canvas) in ui.Layers()) {
+                if (name is nameof(raycastBlocker)) continue;
+                if (canvas == null) yield return $"{nameof(UIRoot)}.{name} is not set.";
+                else if (!canvas.transform.IsChildOf(root.transform)) yield return $"{nameof(UIRoot)}.{name} points outside the root.";
+            }
+            if (ui.raycastBlocker == null) yield return $"{nameof(UIRoot)}.{nameof(raycastBlocker)} is not set.";
+            else if (!ui.raycastBlocker.transform.IsChildOf(root.transform)) yield return $"{nameof(UIRoot)}.{nameof(raycastBlocker)} points outside the root.";
+            else if (ui.raycastBlocker.GetComponent<Canvas>() == null)
+                yield return $"{nameof(UIRoot)}.{nameof(raycastBlocker)} has no Canvas on its own GameObject.";
+        }
+
         private static void CreateRoot(UISettings settings) {
             var prefab = settings.rootPrefab;
-            if (prefab == null || !ValidateLayers(prefab)) prefab = Resources.Load<GameObject>(PrefabResourceName);
-            if (prefab == null) throw new InvalidOperationException($"The package Resources/{PrefabResourceName} prefab is missing.");
-            if (!ValidateLayers(prefab)) throw new InvalidOperationException("The package root prefab has invalid UI layers.");
+            if (prefab != null && !IsValid(prefab)) prefab = null;
+            if (prefab == null) {
+                prefab = Resources.Load<GameObject>(PrefabResourceName);
+                if (prefab == null) throw new InvalidOperationException($"The package Resources/{PrefabResourceName} prefab is missing.");
+                if (!IsValid(prefab)) throw new InvalidOperationException("The package root prefab is invalid.");
+            }
+            if (!prefab.activeSelf) throw new InvalidOperationException("The UI root must be active. Activate it in Project Settings > RiseOn > UI before initializing UISdk.");
             var rootObject = Instantiate(prefab);
             rootObject.name = PrefabResourceName;
             DontDestroyOnLoad(rootObject);
             var root = rootObject.GetComponent<UIRoot>();
-            if (root == null) root = rootObject.AddComponent<UIRoot>();
             try {
                 var canvas = rootObject.GetComponent<Canvas>();
                 if (canvas == null || canvas.renderMode is not RenderMode.ScreenSpaceOverlay) Debug.LogError("RiseOn.UI supports only a Screen Space - Overlay root Canvas.", root);
-                foreach (var layer in rootObject.GetComponentsInChildren<UILayer>(true)) {
-                    if (layer.Kind is UILayerKind.Stack) root.stack = layer.transform;
-                    if (layer.Kind is UILayerKind.Blocker) {
-                        root.inputBlocker = layer.GetComponentInChildren<RaycastBlocker>(true);
-                        if (root.inputBlocker == null) root.inputBlocker = layer.gameObject.AddComponent<RaycastBlocker>();
-                        root.inputBlocker.raycastTarget = false;
-                    }
-                }
-                foreach (var element in settings.elements) {
+                root.raycastBlocker.raycastTarget = false;
+                root.Catalog = new UIResources(settings);
+                foreach (var element in settings.testPrefabs) {
                     if (element == null) continue;
                     if (element is not IPanel) {
                         Debug.LogError($"UISettings element {element.GetType().FullName} does not implement IPanel.", settings);
@@ -102,19 +140,10 @@ namespace RiseOn.UI {
                 throw;
             }
 
-            static bool ValidateLayers(GameObject prefab) {
-                var counts = new int[(int)UILayerKind.FloatTextTop + 1];
+            static bool IsValid(GameObject prefab) {
                 var valid = true;
-                foreach (var layer in prefab.GetComponentsInChildren<UILayer>(true)) {
-                    var index = (int)layer.Kind;
-                    if (index < 0 || index >= counts.Length) {
-                        Debug.LogError($"UI root {prefab.name} has an unknown UILayerKind {index}.", prefab);
-                        valid = false;
-                    } else counts[index]++;
-                }
-                for (var i = 0; i < counts.Length; i++) {
-                    if (counts[i] is 1) continue;
-                    Debug.LogError($"UI root {prefab.name} requires exactly one {(UILayerKind)i} layer; found {counts[i]} (missing or duplicate).", prefab);
+                foreach (var problem in Problems(prefab)) {
+                    Debug.LogError($"UI root {prefab.name} is invalid: {problem}", prefab);
                     valid = false;
                 }
                 return valid;
@@ -123,26 +152,58 @@ namespace RiseOn.UI {
 
         internal async UniTask<TPanel> CreateAsync<TPanel>(CancellationToken ct) where TPanel : Component, IPanel {
             ct.ThrowIfCancellationRequested();
-            if (!prefabs.TryGetValue(typeof(TPanel), out var prefab)) throw new InvalidOperationException($"No prefab registered for {typeof(TPanel).FullName}. Register it in UISettings.elements in Resources/{UISettings.ResourceName}.");
+            RequireActivePanel(this.panel);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, destroyCancellationToken);
-            var instances = await InstantiateAsync((TPanel)(Component)prefab, new() { parent = stack }, linked.Token);
-            if (instances == null || instances.Length is 0) throw new OperationCanceledException(linked.Token);
-            if (linked.IsCancellationRequested || stopped) {
-                foreach (var item in instances) Destroy(item.gameObject);
-                throw new OperationCanceledException(linked.Token);
-            }
-            var panel = instances[0];
+            UIAssetLease lease = null;
+            TPanel panel = null;
+            TPanel[] instances = null;
             try {
+                if (!prefabs.TryGetValue(typeof(TPanel), out var prefab)) {
+                    lease = await Catalog.LoadPanelAsync(typeof(TPanel), linked.Token);
+                    prefab = lease.Prefab.GetComponent<TPanel>() as UIElement;
+                }
+                if (prefab is not TPanel template) throw new InvalidOperationException($"The registered prefab for {typeof(TPanel).FullName} has a different panel type. Fix Project Settings > RiseOn > UI.");
+                RequireActivePanel(this.panel);
+                // Always observe the native operation through completion before releasing its template lease.
+                // Cancellation is checked afterwards so every produced clone remains available for rollback.
+                instances = await InstantiateAsync(template, new InstantiateParameters { parent = this.panel.transform });
+                if (instances == null || instances.Length is 0) throw new OperationCanceledException(linked.Token);
+                if (linked.IsCancellationRequested || stopped) {
+                    throw new OperationCanceledException(linked.Token);
+                }
+                RequireActivePanel(this.panel);
+                panel = instances[0];
                 panel.Attach(this);
                 livePanels.Add(panel);
                 // Activate once so Unity invokes OnDestroy even if this instance is never opened.
                 panel.gameObject.SetActive(true);
+                if (panel == null || !panel.gameObject.activeInHierarchy) throw new InvalidOperationException("UI panel activation failed. Keep the Panel layer and all its ancestors active during CreateAsync.");
                 panel.HideImmediate();
                 linked.Token.ThrowIfCancellationRequested();
+                if (stopped || panel == null || !livePanels.Contains(panel)) throw new OperationCanceledException(linked.Token);
+                if (lease != null) {
+                    instanceLeases.Add(panel, lease);
+                    lease = null;
+                }
                 return panel;
-            } catch {
-                panel.Dispose();
+            } catch (Exception ex) {
+                var errors = new UIErrors();
+                errors.Add(ex);
+                try { if (panel != null) panel.Dispose(); }
+                catch (Exception cleanupError) { errors.Add(cleanupError); }
+                if (instances != null) foreach (var clone in instances) {
+                    try { if (clone != null) Destroy(clone.gameObject); }
+                    catch (Exception cleanupError) { errors.Add(cleanupError); }
+                }
+                try { lease?.Dispose(); }
+                catch (Exception releaseError) { errors.Add(releaseError); }
+                errors.ThrowIfAny();
                 throw;
+            }
+
+            static void RequireActivePanel(Canvas panel) {
+                if (panel == null || !panel.gameObject.activeInHierarchy)
+                    throw new InvalidOperationException("Cannot create a UI panel while the Panel layer or an ancestor is inactive or missing. Keep the UI root hierarchy active in Project Settings > RiseOn > UI.");
             }
         }
 
@@ -188,6 +249,9 @@ namespace RiseOn.UI {
             catch (Exception ex) { errors.Add(ex); }
             try { RecomputeCovering(); }
             catch (Exception ex) { errors.Add(ex); }
+            try {
+                if (instanceLeases.Remove(panel, out var lease)) lease.Dispose();
+            } catch (Exception ex) { errors.Add(ex); }
             errors.ThrowIfAny();
         }
 
@@ -236,7 +300,7 @@ namespace RiseOn.UI {
         }
 
         private void PublishInputBlocked() {
-            if (inputBlocker != null) inputBlocker.raycastTarget = IsInputBlocked;
+            if (raycastBlocker != null) raycastBlocker.raycastTarget = IsInputBlocked;
             if (publishingInput) return;
             publishingInput = true;
             var errors = new UIErrors();
@@ -345,8 +409,10 @@ namespace RiseOn.UI {
                     catch (Exception ex) { errors.Add(ex); }
                 }
             }
+            try { Catalog?.Dispose(); }
+            catch (Exception ex) { errors.Add(ex); }
             inputBlocks.Clear();
-            if (inputBlocker != null) inputBlocker.raycastTarget = false;
+            if (raycastBlocker != null) raycastBlocker.raycastTarget = false;
             InputBlockedChanged = null;
             if (instance == this) instance = null;
             errors.ThrowIfAny();

@@ -1,0 +1,36 @@
+﻿{
+    "name": "RiseOn.UI.Editor.Tests",
+    "rootNamespace": "RiseOn.UI.Editor.Tests",
+    "references": [
+        "RiseOn.UI",
+        "RiseOn.UI.Editor",
+        "RiseOn.UI.Tests",
+        "RiseOn.Utils.Editor",
+        "RiseOn.Utils.UI",
+        "Unity.Addressables",
+        "Unity.Addressables.Editor",
+        "Unity.ResourceManager",
+        "UnityEditor.TestRunner",
+        "UnityEngine.TestRunner",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Sirenix.OdinInspector.Editor.dll",
+        "Sirenix.Utilities.dll",
+        "Sirenix.Utilities.Editor.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "ODIN_INSPECTOR",
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

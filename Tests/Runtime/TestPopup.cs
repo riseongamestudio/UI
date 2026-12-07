@@ -17,6 +17,12 @@ namespace RiseOn.UI.Tests {
         public Action<float> Transitioned { get; set; }
         public Action Hidden { get; set; }
         public int PrefabMarker;
+        public static Action Creating;
+
+        protected override void Awake() {
+            base.Awake();
+            Creating?.Invoke();
+        }
         public override int DismissResult => -1;
 
         public void Configure(float duration) {

@@ -9,7 +9,9 @@
         "RiseOn.Utils.UI",
         "RiseOn.Serializables",
         "UnityEngine.UI",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Addressables",
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

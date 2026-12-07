@@ -19,12 +19,17 @@ namespace RiseOn.UI {
         }
 
         /// <summary>
-        /// Creates a hidden instance of the type registered in the Resources settings asset.<br/>
+        /// Creates a hidden instance of the type registered in Project Settings > RiseOn > UI.<br/>
         /// The caller owns the instance and must call Dispose when it is no longer needed.<br/>
         /// Cancellation throws OperationCanceledException and cleans up any created instance.
         /// </summary>
         public static UniTask<TPanel> CreateAsync<TPanel>(CancellationToken ct = default) where TPanel : Component, IPanel {
             return UIRoot.Current.CreateAsync<TPanel>(ct);
+        }
+
+        /// <summary>Preloads a use case's elements until this handle is disposed; live panels keep their own references.</summary>
+        public static UniTask<UIGroupHandle> LoadGroupAsync(UIGroup group, CancellationToken ct = default) {
+            return UIRoot.Current.Catalog.LoadGroupAsync(group, ct);
         }
 
         public static UniTask BackAsync() {
