@@ -8,6 +8,12 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-12-18
+
+- Release the exclusive `ODIN_INSPECTOR_4_1` gate using the corrected UPM tooling.
+
+
+
 - Require the licensed Odin Inspector 4.1 symbol `ODIN_INSPECTOR_4_1` exclusively.
 
 ## [2.0.2] - 2026-12-18
