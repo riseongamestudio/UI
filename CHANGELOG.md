@@ -11,11 +11,10 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 - Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.
 - Loại bỏ toàn bộ namespace và package ID cũ khỏi source, asmdef và prefab serialized references.
 
-
 ### Thêm
 
 - Trang Project Settings > RiseOn > UI có Issues, Root, Elements, Groups và Input; ô root prefab, tạo root variant và Issues của root; root được chỉnh trong Prefab Mode.
-- Catalog màn hình theo kiểu panel và GUID prefab; cấu hình tài nguyên Addressables 2.9.1 được pack quản lý, thay đổi từ bên ngoài được báo lỗi kèm nút sửa và chặn build.
+- Catalog màn hình theo kiểu panel và GUID prefab; cấu hình tài nguyên Addressables 2.10.4 được pack quản lý, thay đổi từ bên ngoài được báo lỗi kèm nút sửa và chặn build.
 - Nhóm nạp trước nhiều-nhiều với elements, tên được sinh thành enum `UIGroup` bằng source generator; Apply/Revert giữ số nhóm bền và Preview renames và Refactor riêng hỗ trợ đổi tên trong script.
 - `UISdk.LoadGroupAsync` trả `UIGroupHandle` có đếm, Dispose idempotent theo từng handle; mỗi instance giữ lượt tài nguyên riêng đến Dispose/Destroy để vẫn dùng được sau khi nhả nhóm.
 - `UISdk` là mặt API tạo panel ẩn, đọc `Top`/`IsOpen`, đóng snapshot bằng `CloseAll` và chặn chạm/Back bằng handle `BlockInput` có đếm và sự kiện đổi trạng thái.
