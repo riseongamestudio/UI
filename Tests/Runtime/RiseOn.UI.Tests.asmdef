@@ -23,7 +23,7 @@
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS",
-        "ODIN_INSPECTOR",
+        "ODIN_INSPECTOR_4_1",
         "UNITY_EDITOR"
     ],
     "versionDefines": [],
