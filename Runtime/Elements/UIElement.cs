@@ -19,7 +19,7 @@ namespace RiseOn.UI {
         protected float transDuration = .5f;
 
         [SerializeField, SectionGroup("Transition")]
-        protected Transition transition = new();
+        protected RiseOn.Transition.Transition transition = new();
 
         [ShowInInspector, SectionGroup("Debug"), ReadOnly]
         private UIElementState state;
