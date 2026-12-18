@@ -4,7 +4,15 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+# Lịch sử thay đổi
+
 ## [Unreleased]
+
+- Require the licensed Odin Inspector 4.1 symbol `ODIN_INSPECTOR_4_1` exclusively.
+
+## [2.0.2] - 2026-12-18
+
+- Normalize the Odin Inspector 4.1 symbol gate across source and tests.
 
 ## [2.0.1] - 2026-12-18
 

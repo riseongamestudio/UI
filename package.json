@@ -1,10 +1,10 @@
 {
   "name": "com.riseon.ui",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "displayName": "RiseOn UI",
   "description": "Screen stack, HUD, overlays and widgets for Unity uGUI",
   "unity": "6000.7",
-  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v2.0.1/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v2.0.2/README.md",
   "author": {
     "name": "RiseOn"
   },
