@@ -8,6 +8,12 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-12-18
+
+- Release with the exclusive `ODIN_INSPECTOR_4_1` gate and current UPM validation.
+
+
+
 ## [2.0.4] - 2026-12-18
 
 - Publish with the corrected Odin 4.1 release tooling and the exclusive `ODIN_INSPECTOR_4_1` gate.
@@ -28,7 +34,7 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 ## [2.0.1] - 2026-12-18
 
-### Sửa
+### Fixes
 
 - Định danh rõ kiểu `RiseOn.Transition.Transition` để tránh xung đột giữa namespace và kiểu khi consumer compile trên Unity 6.7.
 
@@ -39,7 +45,7 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 - Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.
 - Loại bỏ toàn bộ namespace và package ID cũ khỏi source, asmdef và prefab serialized references.
 
-### Thêm
+### Additions
 
 - Trang Project Settings > RiseOn > UI có Issues, Root, Elements, Groups và Input; ô root prefab, tạo root variant và Issues của root; root được chỉnh trong Prefab Mode.
 - Catalog màn hình theo kiểu panel và GUID prefab; cấu hình tài nguyên Addressables 2.10.4 được pack quản lý, thay đổi từ bên ngoài được báo lỗi kèm nút sửa và chặn build.
@@ -47,12 +53,12 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 - `UISdk.LoadGroupAsync` trả `UIGroupHandle` có đếm, Dispose idempotent theo từng handle; mỗi instance giữ lượt tài nguyên riêng đến Dispose/Destroy để vẫn dùng được sau khi nhả nhóm.
 - `UISdk` là mặt API tạo panel ẩn, đọc `Top`/`IsOpen`, đóng snapshot bằng `CloseAll` và chặn chạm/Back bằng handle `BlockInput` có đếm và sự kiện đổi trạng thái.
 - Root nội bộ `UIRoot` tự dựng trước scene, reset static khi tắt Domain Reload, nạp settings từ Resources và kiểm `UIRoot` và bảy tham chiếu lớp của root prefab Overlay.
-- `UISession` và `UISession<TResult>` cho phép nhiều người chờ Shown/Hidden; Result hoàn tất ngay khi Close, các mốc bị ngắt luôn hoàn tất với false.
+- `UISession` and `UISession<TResult>` allow multiple waiters for Shown and Hidden, completing results deterministically.
 - Panel có `OnOpen`, `OnClose`, `OpenToken`; Close hủy token trước OnClose, Dispose dọn ngay và chịu được gọi lặp hoặc Destroy từ bên ngoài.
 - Back từ InputAction, UISdk và panel dùng chung luật chặn input, nuốt khi đang chuyển hoặc đang chờ OnBackAsync; Page một mình không đóng.
 - Giữ thuật toán page cover và nhả về rest khi ẩn xong; SetupEditor tự gán transition blocker.
 
-### Sửa
+### Fixes
 - Đặt file Groups dưới `Assets/RiseOn/UI/Generated/`, dùng Core 8.0.0 và tooling có consumer/import gate.
 - Preview renames hiển thị số reference mỗi file và tổng từ CodeRename 5.1.0; Refactor hỏi xác nhận trước khi ghi scripts, Cancel giữ nguyên dữ liệu.
 - Nâng dependency Core lên 8.0.0 và Core UI lên 3.0.0; guard kiểm từng Plan hợp lệ, trang hiện lại Apply/Revert ngay sau Undo.
@@ -89,6 +95,6 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 - Bỏ danh sách prefab tham chiếu trực tiếp trong UISettings; đăng ký prefab trong Elements của trang settings và sửa các Issues trước khi build.
 - Bỏ `UIManager`, `IUIManager`, prefab manager và `ObjectTypeMap`; dùng `UISdk.CreateAsync` với prefab đăng ký trong `Resources/RiseOnUISettings`.
-- Đổi `PanelSession<TResult>` thành `UISession<TResult>`; người tạo panel gọi Dispose khi không còn cần instance, session chỉ để theo dõi.
+- Rename `PanelSession<TResult>` to `UISession<TResult>` and dispose panel instances when they are no longer needed.
 
 - Khởi đầu pack từ code SkibidiUI chuyển từ ProjectTemplate, với namespace `RiseOn.UI`.

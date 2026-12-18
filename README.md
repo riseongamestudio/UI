@@ -2,18 +2,16 @@
 
 RiseOn.UI (`com.riseon.ui`, namespace `RiseOn.UI`) là pack quản lý giao diện uGUI cho Unity. API `UISdk` tạo và điều hướng Page/Popup, quản lý vòng đời panel, kết quả, transition, Back và chặn input; các nhóm `UIGroup` hỗ trợ nạp trước prefab qua Addressables. Trang **Project Settings > RiseOn > UI** cấu hình root prefab, catalog panel, nhóm và Back action, đồng thời kiểm lỗi trước khi build.
 
-## Mục lục
+## Contents
+- [Yêu cầu](#requirements)
+- [Cài đặt](#installation)
+- [Tổng quan](#overview)
+- [Hướng dẫn nhanh](#quick-start)
+- [Thành phần](#components)
+- [Lịch sử thay đổi](#change-log)
+- [Giấy phép](#license)
 
-- [Yêu cầu](#yêu-cầu)
-- [Cài đặt](#cài-đặt)
-- [Tổng quan](#tổng-quan)
-- [Hướng dẫn nhanh](#hướng-dẫn-nhanh)
-- [Thành phần](#thành-phần)
-- [Lịch sử thay đổi](#lịch-sử-thay-đổi)
-- [Giấy phép](#giấy-phép)
-
-## Yêu cầu
-
+## Requirements
 | Phụ thuộc | Cách có | Dùng cho |
 |---|---|---|
 | Unity 6000.7 | | Bản đang dùng để phát triển |
@@ -35,8 +33,7 @@ UniTask và LitMotion lấy từ OpenUPM (`https://package.openupm.com`) với s
 
 Odin không có trên UPM nên phải cài vào project trước. Thiếu Odin thì project báo một lỗi từ `RiseOn.UI.Requirements`.
 
-## Cài đặt
-
+## Installation
 Project phải import TMP Essential Resources qua `Window > TextMeshPro > Import TMP Essential Resources` trước khi dùng các prefab của pack.
 
 **Registry RiseOn** (khuyên dùng): thêm registry RiseOn với scope `com.riseon` và OpenUPM với scope
@@ -58,7 +55,7 @@ Project phải import TMP Essential Resources qua `Window > TextMeshPro > Import
     }
   ],
   "dependencies": {
-    "com.riseon.ui": "2.0.4"
+    "com.riseon.ui": "2.0.5"
   }
 }
 ```
@@ -74,8 +71,7 @@ https://github.com/riseongamestudio/UI.git
 
 **Thư mục local**: `"com.riseon.ui": "file:D:/path/to/UI"`.
 
-## Tổng quan
-
+## Overview
 `UISdk` là điểm truy cập tạo panel và điều hướng. Root Overlay tự được tạo trước scene đầu tiên,
 được giữ qua các scene và chứa bảy lớp, mỗi lớp là một Canvas con do `UIRoot` giữ tham chiếu. Page/Popup dùng lớp `panel`, còn lớp `raycastBlocker` chặn raycast (UIRoot xử lý chặn Back).
 Người tạo instance chịu trách nhiệm gọi `Dispose()` khi không còn dùng.
@@ -121,10 +117,9 @@ Apply, Revert, Refactor và Move it không hoàn tác bytes file bằng Ctrl+Z. 
 Input chỉnh Back bằng drawer InputAction của Input System. Action cũ thiếu tên cần bấm **Name Back action** trong Issues trước khi sửa binding.
 Mọi lớp UI và ancestor phải active; Create từ chối Panel hoặc ancestor inactive và rollback nếu hierarchy bị tắt trong lúc khởi tạo.
 
-## Hướng dẫn nhanh
-
-Tạo prefab của lớp kế thừa `Popup<TResult>` hoặc `Page<TResult>`, chạy nút `SetupEditor`
-để gán transition blocker, rồi dùng Add trong Elements để đăng ký prefab. Ví dụ với một `ChoicePopup : Popup<int>` đã đăng ký:
+## Quick start
+Create a prefab derived from `Popup<TResult>` or `Page<TResult>`, then run `SetupEditor`
+Assign the transition blocker and register the prefab from Elements.
 
 ```csharp
 var popup = await UISdk.CreateAsync<ChoicePopup>(ct);
@@ -141,7 +136,7 @@ try {
 
 `Result` hoàn tất ngay khi đóng; `Shown` và `Hidden` trả false khi bị ngắt. Mỗi lần mở lại tạo session mới.
 `OnOpen`, `OnClose` và `OpenToken` phục vụ công việc theo vòng mở; Close hủy token trước OnClose.
-`UISdk.Top`, `IsOpen<TPanel>()` và `CloseAll(until, instant)` truy vấn/đóng stack; `until` không bị đóng.
+`UISdk.Top`, `IsOpen<TPanel>()` and `CloseAll(until, instant)` query and close the panel stack.
 `using var block = UISdk.BlockInput();` chặn chạm và Back đến khi mọi handle đã nhả.
 `UISdk.BackAsync()` phân phát Back; Page một mình giữ nguyên. `InstantTransitions` chỉ dành cho test.
 Nạp trước một nhóm đã Apply, ví dụ nhóm `Gameplay`:
@@ -176,8 +171,7 @@ file mới tạo bị xóa cả khi native Undo chỉ để lại vỏ trên đ�
 Trên runner desktop ẩn, Color/Gradient/Curve picker có thể tự đóng trước 450 ms;
 smoke mở popup và guard lưu không chứng minh tương tác native kéo dài khi popup đã đóng.
 
-## Thành phần
-
+## Components
 | Thành phần | Vai trò |
 |---|---|
 | [UISdk, InputBlock](Runtime/UISdk.cs) | Tạo panel, điều hướng, truy vấn stack và chặn input |
@@ -191,12 +185,10 @@ smoke mở popup và guard lưu không chứng minh tương tác native kéo dà
 | [Panel](Runtime/Elements/Panels/Panel.cs), [UISession](Runtime/Elements/Panels/UISession.cs) | Vòng đời, token và kết quả |
 | [Page](Runtime/Elements/Panels/Page/Page.cs), [Popup](Runtime/Elements/Panels/Popup/Popup.cs) | Trang che panel bên dưới và popup |
 
-## Lịch sử thay đổi
-
+## Change log
 Xem [CHANGELOG.md](CHANGELOG.md).
 
-## Giấy phép
-
+## License
 MIT, xem [LICENSE.md](LICENSE.md).
 
 
