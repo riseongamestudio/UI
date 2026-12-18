@@ -82,6 +82,7 @@
     "`com.cysharp`, `com.annulusgames` vào `Packages/manifest.json`, rồi thêm package:",
     "`overrideSorting` và sorting order 350 vẽ trên `panel`, dưới `toast`, và nhận raycast theo cùng thứ tự đó. Root không có `GraphicRaycaster` riêng vì GraphicRaycaster chỉ thấy Graphic của Canvas chứa nó.",
     "`using var block = UISdk.BlockInput();` chặn chạm và Back đến khi mọi handle đã nhả.",
+    "các gói `com.riseon` (`com.riseon.core`, `com.riseon.core.ui`, `com.riseon.serialization`, `com.riseon.transition`)",
     "file mới tạo bị xóa cả khi native Undo chỉ để lại vỏ trên đĩa.",
     "giữa panel. Chỉ chia thêm bundle khi có số đo.",
     "hoặc lượt nạp khác vẫn có thể giữ bundle. PackTogether tránh nhân bản các dependency ngầm dùng chung",
@@ -108,6 +109,7 @@
     "| [UIRoot](Runtime/UIRoot.cs) | Root nội bộ, khởi tạo và quản lý stack |",
     "| [UISdk, InputBlock](Runtime/UISdk.cs) | Tạo panel, điều hướng, truy vấn stack và chặn input |",
     "| [UISettings](Runtime/UISettings.cs) | Asset catalog GUID/kiểu, nhóm và Back action |",
+    "| `busyIndicator` | 500 | có |",
     "| `com.annulusgames.lit-motion` 2.0.2 | Tự cài theo `package.json`, từ OpenUPM | Điều khiển animation bằng LitMotion |",
     "| `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Tác vụ bất đồng bộ |",
     "| `com.riseon.core.ui` 3.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích UI |",
@@ -119,9 +121,13 @@
     "| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json`, đi kèm Unity Editor | Thành phần uGUI và prefab UI |",
     "| `floatTextHigh` | 700 | không |",
     "| `floatTextLow` | 100 | không |",
+    "| `hud` | 200 | có |",
+    "| `panel` | 300 | có |",
+    "| `raycastBlocker` | 600 | có |",
+    "| `toast` | 400 | có |",
     "Ô nhận mọi prefab có `UIRoot` ở object gốc, variant hay không. Nên bắt đầu bằng **Create Variant**: variant nhận thay đổi của root pack, gồm cả lớp mới ở bản sau, còn bản sao độc lập thì không (bản sao thiếu lớp mới sẽ bị báo lỗi). Để ô trống thì game dùng thẳng root của pack. Scene tích hợp tự cung cấp EventSystem.",
     "Đổi tên nhóm theo Preview renames → Refactor (chỉ script đã xem) → Apply (catalog).",
     "được giữ qua các scene và chứa bảy lớp, mỗi lớp là một Canvas con do `UIRoot` giữ tham chiếu. Page/Popup dùng lớp `panel`, còn lớp `raycastBlocker` chặn raycast (UIRoot xử lý chặn Back).",
     "“Tự cài” là Package Manager tự lấy theo version từ Unity Registry và các registry khai trong manifest, cả khi cài pack bằng git URL."
   ]
-}\n
+}
