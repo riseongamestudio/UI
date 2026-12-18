@@ -8,7 +8,7 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
-## [2.0.5] - 2026-12-18
+## [2.0.6] - 2026-12-18
 
 - Release with the exclusive `ODIN_INSPECTOR_4_1` gate and current UPM validation.
 

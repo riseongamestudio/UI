@@ -1,10 +1,10 @@
 {
   "name": "com.riseon.ui",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "displayName": "RiseOn UI",
   "description": "Screen stack, HUD, overlays and widgets for Unity uGUI",
   "unity": "6000.7",
-  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v2.0.5/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v2.0.6/README.md",
   "author": {
     "name": "RiseOn"
   },
@@ -119,7 +119,6 @@
     "Root là một prefab thường, có component `UIRoot` ở object gốc, Canvas Screen Space - Overlay và `CanvasScaler`. Trang settings chỉ có ô Prefab (để trống là root mặc định của pack),",
     "Thay đổi qua trang setting lưu khi hết thao tác; Undo/Redo khi trang mở được DeferredSave ghi xuống đĩa. Đóng trang sẽ kết thúc nhập text và lưu settings/cấu hình tài nguyên hiện tại; sau khi đóng, Undo/Redo theo Unity (lưu khi Save Project).",
     "Trên runner desktop ẩn, Color/Gradient/Curve picker có thể tự đóng trước 450 ms;",
-    "Tác giả và reviewer đọc [luật RiseOn](https://github.com/riseongamestudio/upm/blob/a7d0a0a8dcaee38136a068e6699a4168cc6dea4c/CONTRIBUTING.md), kiểm sandbox và ghi thay đổi trong CHANGELOG trước khi phát hành.",
     "UniTask và LitMotion lấy từ OpenUPM (`https://package.openupm.com`) với scope `com.cysharp` và `com.annulusgames`.",
     "Xung đột entry/group của game được báo ở đầu trang; Add/Remove không chiếm hoặc xóa entry ngoài pack.",
     "[Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo",
