@@ -1,27 +1,27 @@
 {
-    "name": "RiseOn.UI",
-    "rootNamespace": "RiseOn.UI",
-    "references": [
-        "UniTask",
-        "LitMotion",
-        "RiseOn.Transitions",
-        "RiseOn.Utils",
-        "RiseOn.Utils.UI",
-        "RiseOn.Serializables",
-        "UnityEngine.UI",
-        "Unity.InputSystem",
-        "Unity.Addressables",
-        "Unity.ResourceManager"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [
-        "ODIN_INSPECTOR"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "RiseOn.UI",
+  "rootNamespace": "RiseOn.UI",
+  "references": [
+    "UniTask",
+    "LitMotion",
+    "RiseOn.Transition",
+    "RiseOn.Core",
+    "RiseOn.Core.UI",
+    "RiseOn.Serialization",
+    "UnityEngine.UI",
+    "Unity.InputSystem",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

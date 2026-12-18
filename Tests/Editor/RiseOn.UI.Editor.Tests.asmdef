@@ -1,12 +1,12 @@
-﻿{
+{
     "name": "RiseOn.UI.Editor.Tests",
     "rootNamespace": "RiseOn.UI.Editor.Tests",
     "references": [
         "RiseOn.UI",
         "RiseOn.UI.Editor",
         "RiseOn.UI.Tests",
-        "RiseOn.Utils.Editor",
-        "RiseOn.Utils.UI",
+        "RiseOn.Core.Editor",
+        "RiseOn.Core.UI",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "Unity.ResourceManager",
@@ -29,6 +29,8 @@
     "autoReferenced": false,
     "defineConstraints": [
         "ODIN_INSPECTOR",
+        "ODIN_INSPECTOR_4",
+        "ODIN_INSPECTOR_4_0"
         "UNITY_INCLUDE_TESTS"
     ],
     "versionDefines": [],

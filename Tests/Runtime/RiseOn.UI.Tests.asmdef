@@ -4,7 +4,7 @@
     "references": [
         "RiseOn.UI",
         "UniTask",
-        "RiseOn.Utils.UI",
+        "RiseOn.Core.UI",
         "UnityEngine.UI",
         "UnityEngine.TestRunner",
         "Unity.InputSystem",
@@ -24,6 +24,8 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS",
         "ODIN_INSPECTOR",
+        "ODIN_INSPECTOR_4",
+        "ODIN_INSPECTOR_4_0"
         "UNITY_EDITOR"
     ],
     "versionDefines": [],
