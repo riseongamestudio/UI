@@ -4,6 +4,8 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
 [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [Unreleased]
+
 ## [2.0.0] - 2026-12-18
 
 ### Nâng cấp
@@ -11,7 +13,6 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 - Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.
 - Loại bỏ toàn bộ namespace và package ID cũ khỏi source, asmdef và prefab serialized references.
 
-## [Unreleased]`r`n`r`n## [2.0.0] - 2026-12-18`r`n`r`n### Nâng cấp`r`n`r`n- Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.`r`n- Loại bỏ toàn bộ namespace và package ID cũ khỏi source, asmdef và prefab serialized references.`r`n`r`n
 
 ### Thêm
 
