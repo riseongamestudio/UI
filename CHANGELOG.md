@@ -1,3 +1,7 @@
+## [2.0.8] - 2026-12-18
+
+- Publish the English contribution guide and keep the Odin Inspector 4.1 gate explicit.
+
 # Lịch sử thay đổi
 
 Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Định dạng theo
