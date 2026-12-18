@@ -6,8 +6,6 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-18
-
 ### Nâng cấp
 
 - Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.
