@@ -6,6 +6,8 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-18
+
 ### Sửa
 
 - Định danh rõ kiểu `RiseOn.Transition.Transition` để tránh xung đột giữa namespace và kiểu khi consumer compile trên Unity 6.7.
