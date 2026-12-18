@@ -20,7 +20,7 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [
-        "ODIN_INSPECTOR"
+        "ODIN_INSPECTOR_4_1"
     ],
     "versionDefines": [],
     "noEngineReferences": false
