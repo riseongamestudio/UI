@@ -4,7 +4,14 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo
 [Semantic Versioning](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-18
+
+### Nâng cấp
+
+- Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.
+- Loại bỏ toàn bộ namespace và package ID cũ khỏi source, asmdef và prefab serialized references.
+
+## [Unreleased]`r`n`r`n## [2.0.0] - 2026-12-18`r`n`r`n### Nâng cấp`r`n`r`n- Nâng Unity tối thiểu lên 6000.7 và đổi dependency sang Core, Transition, Serialization hiện hành.`r`n- Loại bỏ toàn bộ namespace và package ID cũ khỏi source, asmdef và prefab serialized references.`r`n`r`n
 
 ### Thêm
 
@@ -20,9 +27,9 @@ Mọi thay đổi đáng kể của `com.riseon.ui` được ghi ở đây. Đ�
 - Giữ thuật toán page cover và nhả về rest khi ẩn xong; SetupEditor tự gán transition blocker.
 
 ### Sửa
-- Đặt file Groups dưới `Assets/RiseOn/UI/Generated/`, dùng Utils 5.1.3 và tooling có consumer/import gate.
+- Đặt file Groups dưới `Assets/RiseOn/UI/Generated/`, dùng Core 8.0.0 và tooling có consumer/import gate.
 - Preview renames hiển thị số reference mỗi file và tổng từ CodeRename 5.1.0; Refactor hỏi xác nhận trước khi ghi scripts, Cancel giữ nguyên dữ liệu.
-- Nâng dependency Utils lên 5.1.0 và Utils UI lên 2.1.0; guard kiểm từng Plan hợp lệ, trang hiện lại Apply/Revert ngay sau Undo.
+- Nâng dependency Core lên 8.0.0 và Core UI lên 3.0.0; guard kiểm từng Plan hợp lệ, trang hiện lại Apply/Revert ngay sau Undo.
 - Thao tác catalog và tài nguyên kiểm tra toàn bộ đối tượng trước khi sửa; định danh mơ hồ hủy cả thao tác. Move lần đầu gộp tạo group, schema, ownership và chuyển entry trong một Undo.
 - Apply/Refactor và Move settings ghi file trực tiếp, không giữ receipt trên Undo stack; Revert khôi phục authoring từ snapshot. Apply lỗi phục hồi object, dirty state, bytes và xóa file/meta mới tạo. Callback cũ hủy khi trang đóng hoặc nguồn không còn khớp.
 - Plan đọc dữ liệu thô thay getter Name/Guid và FindAssetEntry của Addressables có ghi serialized; Create Variant giữ reference qua Undo/Redo, và hàng Groups không giữ asset qua shared closure.

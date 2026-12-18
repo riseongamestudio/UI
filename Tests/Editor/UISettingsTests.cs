@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using RiseOn.UI.Editor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.AddressableAssets.Settings.GroupSchemas;
 using UnityEditor.Build;
@@ -290,7 +290,7 @@ namespace RiseOn.UI.Editor.Tests {
             try {
                 File.WriteAllText(UIGroupsFile.Path, "77 Previous\n");
                 settings.groups.Add(new UISettings.Group { number = 77, name = "Next" });
-                var plan = RiseOn.Utils.Editor.CodeRename.Preview(typeof(UIGroup), Array.Empty<(string, string)>());
+                var plan = RiseOn.Core.Editor.CodeRename.Preview(typeof(UIGroup), Array.Empty<(string, string)>());
                 var revision = UIGroupsFile.Revision(settings);
                 UIGroupsFile.Refactor(settings, plan, revision);
                 Assert.That(File.ReadAllText(UIGroupsFile.Path), Is.EqualTo("77 Previous\n"));
@@ -896,7 +896,7 @@ namespace RiseOn.UI.Editor.Tests {
             update.StaticContent = !update.StaticContent;
             foreach (var asset in watched) EditorUtility.SetDirty(asset);
             Undo.FlushUndoRecordObjects();
-            foreach (var asset in watched) RiseOn.Utils.Editor.DeferredSave.Request(asset);
+            foreach (var asset in watched) RiseOn.Core.Editor.DeferredSave.Request(asset);
             yield return UISettingsDrawProbe.EditorUpdate();
             var edited = paths.ToDictionary(path => path, File.ReadAllBytes);
             foreach (var path in paths) Assert.That(edited[path], Is.Not.EqualTo(before[path]), path);
@@ -1020,7 +1020,7 @@ namespace RiseOn.UI.Editor.Tests {
         [Test]
         public void CreatingAGroupNeverOverwritesUnreferencedGroupOrSchemaFiles() {
             var orphan = UIAddressables.OwnedGroup(settings);
-            var identity = orphan.GetInstanceID();
+            var identity = orphan.GetEntityId();
             var files = orphan.Schemas.Select(AssetDatabase.GetAssetPath).Append(AssetDatabase.GetAssetPath(orphan)).ToDictionary(path => path, File.ReadAllBytes);
             var meta = files.Keys.ToDictionary(path => path + ".meta", path => File.ReadAllBytes(path + ".meta"));
             UIAddressables.Settings.groups.Remove(orphan);
@@ -1038,7 +1038,7 @@ namespace RiseOn.UI.Editor.Tests {
             foreach (var action in new Action[] { Undo.PerformUndo, Undo.PerformRedo }) {
                 action();
                 AssetDatabase.SaveAssets();
-                Assert.That(orphan != null && orphan.GetInstanceID() == identity, Is.True);
+                Assert.That(orphan != null && orphan.GetEntityId() == identity, Is.True);
                 foreach (var pair in files) Assert.That(File.ReadAllBytes(pair.Key), Is.EqualTo(pair.Value), pair.Key);
                 foreach (var pair in meta) Assert.That(File.ReadAllBytes(pair.Key), Is.EqualTo(pair.Value), pair.Key);
             }
@@ -1058,7 +1058,7 @@ namespace RiseOn.UI.Editor.Tests {
             EditorUtility.SetDirty(schema);
             AssetDatabase.SaveAssets();
             var path = AssetDatabase.GetAssetPath(schema);
-            var id = schema.GetInstanceID();
+            var id = schema.GetEntityId();
             var assetGuid = AssetDatabase.AssetPathToGUID(path);
             var before = File.ReadAllBytes(path);
             var meta = File.ReadAllBytes(path + ".meta");
@@ -1074,7 +1074,7 @@ namespace RiseOn.UI.Editor.Tests {
             yield return UISettingsDrawProbe.EditorUpdate();
             var repaired = File.ReadAllBytes(path);
             Assert.That(group.Schemas.Contains(schema), Is.True);
-            Assert.That(schema.GetInstanceID(), Is.EqualTo(id));
+            Assert.That(schema.GetEntityId(), Is.EqualTo(id));
             var attached = File.ReadAllBytes(groupPath);
             Undo.PerformUndo();
             yield return UISettingsDrawProbe.EditorUpdate();
@@ -1099,7 +1099,7 @@ namespace RiseOn.UI.Editor.Tests {
             yield return UISettingsDrawProbe.EditorUpdate();
             yield return UISettingsDrawProbe.EditorUpdate();
             Assert.That(group.Schemas.Contains(schema), Is.True);
-            Assert.That(schema.GetInstanceID(), Is.EqualTo(id));
+            Assert.That(schema.GetEntityId(), Is.EqualTo(id));
             Assert.That(EditorUtility.IsDirty(schema), Is.True);
             Assert.That(EditorUtility.IsDirty(group), Is.True);
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
@@ -1249,7 +1249,7 @@ namespace RiseOn.UI.Editor.Tests {
                 if (!addedFile) File.WriteAllText(second, "internal static class CallerB { }");
                 AssetDatabase.Refresh();
                 var revision = UIGroupsFile.Revision(settings);
-                var plan = RiseOn.Utils.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
+                var plan = RiseOn.Core.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
                 Assert.That(plan.Paths.Any(path => path.Replace('\\', '/').EndsWith(first)), Is.True, "The preview must contain an actual symbol-bound caller.");
                 File.WriteAllText(second, caller.Replace("CallerA", "CallerB"));
                 Assert.Throws<InvalidOperationException>(() => UIGroupsFile.Refactor(settings, plan, revision));
@@ -1290,7 +1290,7 @@ namespace RiseOn.UI.Editor.Tests {
                 var before = UnityEditor.Compilation.CompilationPipeline.GetAssemblies(UnityEditor.Compilation.AssembliesType.Editor);
                 Assert.That(before.Single(assembly => assembly.name is "UIRenameAssemblyA").sourceFiles.Any(path => path.Replace('\\', '/').EndsWith(callerPath)), Is.True);
                 var revision = UIGroupsFile.Revision(settings);
-                var plan = RiseOn.Utils.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
+                var plan = RiseOn.Core.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
                 Assert.That(plan.Paths.Any(path => path.Replace('\\', '/').EndsWith(callerPath)), Is.True);
                 File.WriteAllText(reference, "{\"reference\":\"UIRenameAssemblyB\"}");
                 // Also reject before Unity has recomputed assembly membership.
@@ -1298,7 +1298,7 @@ namespace RiseOn.UI.Editor.Tests {
                 AssetDatabase.ImportAsset(reference, ImportAssetOptions.ForceUpdate);
                 var after = UnityEditor.Compilation.CompilationPipeline.GetAssemblies(UnityEditor.Compilation.AssembliesType.Editor);
                 Assert.That(after.Single(assembly => assembly.name is "UIRenameAssemblyB").sourceFiles.Any(path => path.Replace('\\', '/').EndsWith(callerPath)), Is.True);
-                var newPlan = RiseOn.Utils.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
+                var newPlan = RiseOn.Core.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
                 Assert.That(newPlan.Paths.Any(path => path.Replace('\\', '/').EndsWith(callerPath)), Is.False);
                 Assert.That(UIGroupsFile.Revision(settings), Is.Not.EqualTo(revision));
                 Assert.Throws<InvalidOperationException>(() => UIGroupsFile.Refactor(settings, plan, revision));
@@ -1411,7 +1411,7 @@ namespace RiseOn.UI.Editor.Tests {
             else AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
             AssetDatabase.SaveAssets();
             Undo.ClearAll();
-            UISettingsProvider.ToggleMember(settings.GetInstanceID(), 8176, guid);
+            UISettingsProvider.ToggleMember(settings.GetEntityId(), 8176, guid);
             Assert.That(settings.groups[0].elementGuids, Is.Empty);
             Assert.That(EditorUtility.IsDirty(settings), Is.False);
             // TearDown owns this transient settings instance.

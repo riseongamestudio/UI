@@ -209,7 +209,7 @@ MonoBehaviour:
     version: 2
     RefIds:
     - rid: 4316843827872399388
-      type: {class: 'TransitionTarget`1[[UnityEngine.CanvasGroup, UnityEngine.UIModule]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'TransitionTarget`1[[UnityEngine.CanvasGroup, UnityEngine.UIModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         label: Backdrop
         target:
@@ -219,7 +219,7 @@ MonoBehaviour:
           - value:
               rid: 4316843827872399390
     - rid: 4316843827872399389
-      type: {class: 'TransitionTarget`1[[UnityEngine.Transform, UnityEngine.CoreModule]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'TransitionTarget`1[[UnityEngine.Transform, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         label: Content
         target:
@@ -229,19 +229,19 @@ MonoBehaviour:
           - value:
               rid: 4316843827872399391
     - rid: 4316843827872399390
-      type: {class: 'TransitionProperty`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'TransitionProperty`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         member: alpha
         modifier:
           rid: 4316843827872399392
     - rid: 4316843827872399391
-      type: {class: 'TransitionProperty`2[[UnityEngine.Transform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'TransitionProperty`2[[UnityEngine.Transform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         member: localScale
         modifier:
           rid: 4316843827872399393
     - rid: 4316843827872399392
-      type: {class: 'MultiplicationModifier`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'MultiplicationModifier`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         from:
           rid: 4316843827872399396
@@ -273,7 +273,7 @@ MonoBehaviour:
             m_PostInfinity: 2
             m_RotationOrder: 4
     - rid: 4316843827872399393
-      type: {class: 'MultiplicationModifier`2[[UnityEngine.Transform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'MultiplicationModifier`2[[UnityEngine.Transform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         from:
           rid: 4316843827872399398
@@ -305,11 +305,11 @@ MonoBehaviour:
             m_PostInfinity: 2
             m_RotationOrder: 4
     - rid: 4316843827872399396
-      type: {class: 'ConstantSource`1[[System.Single, mscorlib]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'ConstantSource`1[[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         value: 0
     - rid: 4316843827872399398
-      type: {class: 'ConstantSource`1[[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transitions, asm: RiseOn.Transitions}
+      type: {class: 'ConstantSource`1[[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
       data:
         value: {x: 0, y: 0, z: 0}
 --- !u!225 &4145157710360113867
@@ -799,7 +799,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c559edfac7a14c30948ab6f859f3b495, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: RiseOn.Utils.UI::RiseOn.Utils.UI.RaycastBlocker
+  m_EditorClassIdentifier: RiseOn.Core.UI::RiseOn.Core.UI.RaycastBlocker
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0

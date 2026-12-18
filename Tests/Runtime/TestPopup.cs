@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using RiseOn.Utils.UI;
+using RiseOn.Core.UI;
 using UnityEngine;
 
 namespace RiseOn.UI.Tests {

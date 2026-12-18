@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using RiseOn.Utils.Editor;
-using RiseOn.Utils.Editor.SearchWindow;
+using RiseOn.Core.Editor;
+using RiseOn.Core.Editor.SearchWindow;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
@@ -19,7 +19,7 @@ namespace RiseOn.UI.Editor {
 
         internal static IEnumerable<SearchChoice<string>> Unregistered(UISettings settings) {
             var types = settings.catalog.Select(entry => Panel(entry.guid)?.GetType()).Where(type => type != null).ToHashSet();
-            foreach (var path in AssetFindUtils.Paths("t:Prefab")) {
+            foreach (var path in AssetFindUtility.Paths("t:Prefab")) {
                 var guid = AssetDatabase.AssetPathToGUID(path);
                 if (settings.catalog.Any(entry => entry.guid == guid)) continue;
                 var panel = Panel(guid);

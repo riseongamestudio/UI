@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;

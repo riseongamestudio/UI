@@ -2,8 +2,8 @@
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using LitMotion;
-using RiseOn.Transitions;
-using RiseOn.Utils;
+using RiseOn.Transition;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.UI {

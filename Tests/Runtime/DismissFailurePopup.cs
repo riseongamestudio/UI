@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Threading;
-using RiseOn.Utils.UI;
+using RiseOn.Core.UI;
 using UnityEngine;
 
 namespace RiseOn.UI.Tests {

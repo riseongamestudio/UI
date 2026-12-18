@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
-using RiseOn.Utils.UI;
+using RiseOn.Core.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;

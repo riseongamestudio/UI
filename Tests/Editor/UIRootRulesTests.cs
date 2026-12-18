@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using RiseOn.UI.Editor;
-using RiseOn.Utils.Editor;
-using RiseOn.Utils.UI;
+using RiseOn.Core.Editor;
+using RiseOn.Core.UI;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -102,10 +102,10 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIRootRules.IsRoot(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/Panel.prefab")), Is.False);
             Assert.That(UIRootRules.Roots(), Does.Not.Contain(folder + "/Panel.prefab"));
             settings.rootPrefab = null;
-            UISettingsProvider.SelectRoot(settings.GetInstanceID(), AssetDatabase.AssetPathToGUID(path));
+            UISettingsProvider.SelectRoot(settings.GetEntityId(), AssetDatabase.AssetPathToGUID(path));
             Assert.That(settings.rootPrefab, Is.SameAs(root));
             Assert.That(UIRootRules.Issues(settings), Is.Empty);
-            UISettingsProvider.SelectRoot(settings.GetInstanceID(), AssetDatabase.AssetPathToGUID(folder + "/Panel.prefab"));
+            UISettingsProvider.SelectRoot(settings.GetEntityId(), AssetDatabase.AssetPathToGUID(folder + "/Panel.prefab"));
             Assert.That(settings.rootPrefab, Is.SameAs(root), "A prefab without UIRoot is not a root.");
         }
 

@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using NUnit.Framework;
 using RiseOn.UI.Editor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEditor.AddressableAssets.Settings;
@@ -259,7 +259,7 @@ namespace RiseOn.UI.Editor.Tests {
             var otherPath = folder + "/Duplicate/" + UISettings.ResourceName + ".asset";
             AssetDatabase.CreateAsset(duplicate, otherPath);
             yield return UISettingsDrawProbe.EditorUpdate(); // Deliver projectChanged before resolving the cache.
-            Assert.That(RiseOn.Utils.Editor.AssetFindUtils.Paths("t:" + nameof(UISettings)), Does.Contain(otherPath));
+            Assert.That(RiseOn.Core.Editor.AssetFindUtility.Paths("t:" + nameof(UISettings)), Does.Contain(otherPath));
             Assert.That(UISettingsProvider.Find(), Is.Null);
         }
 
@@ -275,17 +275,17 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(window.controls["Missing element: second-one"].Enabled, Is.False);
             Assert.That(window.controls["Missing element: second-two"].Enabled, Is.False);
             Assert.That(window.controls["Group number: Second"].Enabled, Is.True);
-            Assert.That(UISettingsProvider.ResolveGroup(settings.GetInstanceID(), 8176), Is.Null);
+            Assert.That(UISettingsProvider.ResolveGroup(settings.GetEntityId(), 8176), Is.Null);
             Assert.That(UIGroupsFile.Issues(settings).Any(issue => issue.Message.Contains("share number")), Is.True);
             var first = settings.groups[0];
             var second = settings.groups[1];
             if (renumber) {
-                UISettingsProvider.ChangeGroupNumber(settings.GetInstanceID(), 1, 8177);
+                UISettingsProvider.ChangeGroupNumber(settings.GetEntityId(), 1, 8177);
                 Assert.That(first.number, Is.EqualTo(8176));
                 Assert.That(second.number, Is.EqualTo(8177));
-                Assert.That(UISettingsProvider.ResolveGroup(settings.GetInstanceID(), 8177), Is.SameAs(second));
+                Assert.That(UISettingsProvider.ResolveGroup(settings.GetEntityId(), 8177), Is.SameAs(second));
             } else {
-                UISettingsProvider.RemoveGroup(settings.GetInstanceID(), 1);
+                UISettingsProvider.RemoveGroup(settings.GetEntityId(), 1);
                 Assert.That(settings.groups, Is.EqualTo(new[] { first }));
             }
             Assert.That(first.elementGuids, Is.Empty);
@@ -305,12 +305,12 @@ namespace RiseOn.UI.Editor.Tests {
             Undo.ClearAll();
             var before = File.ReadAllBytes(UISettingsProvider.AssetPath);
             Assert.That(AssetDatabase.DeleteAsset(folder + "/Choice.prefab"), Is.True);
-            UISettingsProvider.SelectRoot(settings.GetInstanceID(), guid);
+            UISettingsProvider.SelectRoot(settings.GetEntityId(), guid);
             Assert.That(settings.rootPrefab, Is.SameAs(original));
             Assert.That(EditorUtility.IsDirty(settings), Is.False);
             Assert.That(File.ReadAllBytes(UISettingsProvider.AssetPath), Is.EqualTo(before));
             picker.Close();
-            UISettingsProvider.SelectRoot(settings.GetInstanceID(), "");
+            UISettingsProvider.SelectRoot(settings.GetEntityId(), "");
             Assert.That(settings.rootPrefab, Is.Null);
             Assert.That(UIRootRules.Source(settings), Is.SameAs(UIRootRules.PackPrefab));
             Assert.That(File.ReadAllBytes(UISettingsProvider.AssetPath), Is.Not.EqualTo(before));
@@ -326,8 +326,8 @@ namespace RiseOn.UI.Editor.Tests {
             AssetDatabase.SaveAssets();
             Undo.ClearAll();
             var before = File.ReadAllBytes(UISettingsProvider.AssetPath);
-            UISettingsProvider.RemoveMember(settings.GetInstanceID(), 8176, reason is "index" ? 7 : 0);
-            UISettingsProvider.ToggleMember(settings.GetInstanceID(), 8176, "lost-guid");
+            UISettingsProvider.RemoveMember(settings.GetEntityId(), 8176, reason is "index" ? 7 : 0);
+            UISettingsProvider.ToggleMember(settings.GetEntityId(), 8176, "lost-guid");
             Assert.That(first.elementGuids, Is.EqualTo(new[] { "first" }));
             Assert.That(second.elementGuids, Is.EqualTo(new[] { "second" }));
             Assert.That(EditorUtility.IsDirty(settings), Is.False);
@@ -336,7 +336,7 @@ namespace RiseOn.UI.Editor.Tests {
 
         [Test]
         public void CatalogAndHeaderCallbacksCancelMissingTargets([Values("add", "remove", "move", "group", "number", "root", "toggle", "member")] string action) {
-            var id = settings.GetInstanceID();
+            var id = settings.GetEntityId();
             AssetDatabase.DeleteAsset(UISettingsProvider.AssetPath);
             Assert.DoesNotThrow(() => {
                 switch (action) {
@@ -358,11 +358,11 @@ namespace RiseOn.UI.Editor.Tests {
             AssetDatabase.SaveAssets();
             Undo.ClearAll();
             switch (action) {
-                case "add": UISettingsProvider.AddElement(settings.GetInstanceID(), "deleted-guid"); break;
-                case "remove": UISettingsProvider.RemoveElement(settings.GetInstanceID(), 0); break;
-                case "move": UISettingsProvider.MoveGroup(settings.GetInstanceID(), 0, 1); break;
-                case "group": UISettingsProvider.RemoveGroup(settings.GetInstanceID(), 0); break;
-                case "number": UISettingsProvider.ChangeGroupNumber(settings.GetInstanceID(), 0, 99); break;
+                case "add": UISettingsProvider.AddElement(settings.GetEntityId(), "deleted-guid"); break;
+                case "remove": UISettingsProvider.RemoveElement(settings.GetEntityId(), 0); break;
+                case "move": UISettingsProvider.MoveGroup(settings.GetEntityId(), 0, 1); break;
+                case "group": UISettingsProvider.RemoveGroup(settings.GetEntityId(), 0); break;
+                case "number": UISettingsProvider.ChangeGroupNumber(settings.GetEntityId(), 0, 99); break;
             }
             Assert.That(EditorUtility.IsDirty(settings), Is.False);
             Assert.That(settings.groups, Is.Empty);

@@ -6,7 +6,7 @@ using NUnit.Framework;
 using Sirenix.Utilities.Editor;
 using UnityEngine;
 using RiseOn.UI.Editor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine.UIElements;
@@ -68,11 +68,11 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         internal EditorWindow OpenPopup(string typeName, string label, Func<Rect, Vector2> point, int clickCount = 1) {
-            var before = Resources.FindObjectsOfTypeAll<EditorWindow>().Select(item => item.GetInstanceID()).ToHashSet();
+            var before = Resources.FindObjectsOfTypeAll<EditorWindow>().Select(item => item.GetEntityId()).ToHashSet();
             Click(label, point, clickCount);
             // Both drawers create their window inside the mouse handler. Never adopt another test's window.
             var opened = Resources.FindObjectsOfTypeAll<EditorWindow>()
-                .Where(item => item.GetType().Name == typeName && !before.Contains(item.GetInstanceID())).ToArray();
+                .Where(item => item.GetType().Name == typeName && !before.Contains(item.GetEntityId())).ToArray();
             Assert.That(opened.Length, Is.EqualTo(1), "The gesture must create one " + typeName);
             return opened[0];
         }

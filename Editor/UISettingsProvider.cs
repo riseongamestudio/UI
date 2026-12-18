@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using RiseOn.Utils.Editor;
-using RiseOn.Utils.Editor.SearchWindow;
+using RiseOn.Core.Editor;
+using RiseOn.Core.Editor.SearchWindow;
 using Sirenix.OdinInspector;
 using UnityEditor;
 using UnityEditor.Build;
@@ -77,7 +77,7 @@ namespace RiseOn.UI.Editor {
 
             static void Deactivate(UISettings settings) {
                 try {
-                    // Utils owns pending settings saves during reload.
+                    // Core owns pending settings saves during reload.
                     if (!reloading) {
                         FinishEditing();
                         Undo.FlushUndoRecordObjects();
@@ -92,7 +92,7 @@ namespace RiseOn.UI.Editor {
             var exact = AssetDatabase.LoadAssetAtPath<UISettings>(AssetPath);
             if (exact != null) return exact;
             UISettings found = null;
-            foreach (var path in AssetFindUtils.Paths("t:" + nameof(UISettings))) {
+            foreach (var path in AssetFindUtility.Paths("t:" + nameof(UISettings))) {
                 if (Path.GetFileNameWithoutExtension(path) is not UISettings.ResourceName) continue;
                 var candidate = AssetDatabase.LoadAssetAtPath<UISettings>(path);
                 if (candidate == null) continue;
@@ -107,7 +107,7 @@ namespace RiseOn.UI.Editor {
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, "The UI catalog is missing.", "Create UI settings", () => LoadOrCreate());
                 yield break;
             }
-            var settingsId = settings.GetInstanceID();
+            var settingsId = settings.GetEntityId();
             if (OutsideResources(settings) is { } path)
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, $"{path} is outside Resources, so the game cannot load its UI catalog.", "Move it", () => MoveSettings(settingsId));
             if (string.IsNullOrEmpty(settings.backAction?.name))
@@ -121,7 +121,7 @@ namespace RiseOn.UI.Editor {
             static UISettings LoadOrCreate() {
                 var found = Find();
                 if (found != null) return found;
-                if (AssetFindUtils.Paths("t:" + nameof(UISettings)).Count(path => Path.GetFileNameWithoutExtension(path) is UISettings.ResourceName) > 1) return null;
+                if (AssetFindUtility.Paths("t:" + nameof(UISettings)).Count(path => Path.GetFileNameWithoutExtension(path) is UISettings.ResourceName) > 1) return null;
                 if (File.Exists(AssetPath)) return null;
                 var plan = PlanCreateSettings();
                 if (plan == null) return null;
@@ -129,7 +129,7 @@ namespace RiseOn.UI.Editor {
                 return AssetDatabase.LoadAssetAtPath<UISettings>(AssetPath);
             }
 
-            static void MoveSettings(int settingsId) {
+            static void MoveSettings(EntityId settingsId) {
                 var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
                 if (settings == null || AssetDatabase.LoadMainAssetAtPath(AssetPath) != null || File.Exists(AssetPath)) return;
                 var source = AssetDatabase.GetAssetPath(settings);
@@ -217,7 +217,7 @@ namespace RiseOn.UI.Editor {
                 if (problem == null) actions.Add((new GUIContent("Revert", "Restore the last applied groups"), true));
                 if (valid) actions.Add((new GUIContent("Apply"), true));
                 const string PendingMessage = "The group catalog has unapplied changes. Apply updates UIGroup; Revert restores this machine's last applied groups. Apply alone does not rename script references.";
-                var picked = HelpBoxUtils.Draw(PendingMessage, MessageType.Warning, actions.ToArray());
+                var picked = HelpBoxUtility.Draw(PendingMessage, MessageType.Warning, actions.ToArray());
                 Observe(PendingMessage, GUILayoutUtility.GetLastRect());
                 foreach (var action in actions) Observe(action.Item1.text, GUILayoutUtility.GetLastRect());
                 ObserveGroupActions(PendingMessage, GUILayoutUtility.GetLastRect(), actions);
@@ -240,7 +240,7 @@ namespace RiseOn.UI.Editor {
                 Observe("Preview renames", GUILayoutUtility.GetLastRect());
                 if (renamePlan == null) return;
                 var previewMessage = RefactorPreview(renamePlan);
-                HelpBoxUtils.Draw(previewMessage, MessageType.Info);
+                HelpBoxUtility.Draw(previewMessage, MessageType.Info);
                 Observe(previewMessage, GUILayoutUtility.GetLastRect());
                 if (renamePlan.Paths.Count is 0) return;
                 if (GUILayout.Button("Refactor") && (RefactorConfirmation ?? EditorUtility.DisplayDialog)("Refactor UI group references", $"Refactor {renamePlan.Paths.Count} files with {renamePlan.TotalReferences} references?", "Refactor", "Cancel")) {
@@ -250,8 +250,8 @@ namespace RiseOn.UI.Editor {
                 }
                 Observe("Refactor", GUILayoutUtility.GetLastRect());
 
-                // HelpBoxUtils reports its enclosing rect. Adapt that public layout to the page's
-                // control observer without reaching into compiler-generated helpers in Utils.
+                // HelpBoxUtility reports its enclosing rect. Adapt that public layout to the page's
+                // control observer without reaching into compiler-generated helpers in Core.
                 static void ObserveGroupActions(string message, Rect rect, List<(GUIContent Content, bool Enabled)> actions) {
                     if (GroupActionDrawn == null || Event.current.type is not EventType.Repaint || actions.Count is 0) return;
                     const float Gap = 4;
@@ -259,7 +259,7 @@ namespace RiseOn.UI.Editor {
                     var height = EditorGUIUtility.singleLineHeight + 2;
                     var plain = new GUIStyle(box) { fontSize = EditorStyles.label.fontSize,
                         padding = new RectOffset(box.padding.left + (int)EditorStyles.label.lineHeight + 2, box.padding.right, box.padding.top, box.padding.bottom) };
-                    var widths = actions.Select(action => Mathf.Max(HelpBoxUtils.ButtonWidth, Mathf.Ceil(GUI.skin.button.CalcSize(action.Content).x))).ToArray();
+                    var widths = actions.Select(action => Mathf.Max(HelpBoxUtility.ButtonWidth, Mathf.Ceil(GUI.skin.button.CalcSize(action.Content).x))).ToArray();
                     var beside = new GUIStyle(plain) { padding = new RectOffset(plain.padding.left, box.padding.right * 2 + (int)(widths.Sum() + Gap * (actions.Count - 1)), box.padding.top, box.padding.bottom), margin = new RectOffset() };
                     var under = new GUIStyle(plain) { padding = new RectOffset(plain.padding.left, box.padding.right, box.padding.top, box.padding.bottom * 2 + (int)height), margin = new RectOffset() };
                     var content = new GUIContent(message);
@@ -272,14 +272,14 @@ namespace RiseOn.UI.Editor {
                         var place = below
                             ? new Rect(rect.x + box.padding.left + i % columns * (width + Gap), rect.yMax - box.padding.bottom - rows * height - (rows - 1) * Gap + i / columns * (height + Gap), width, height)
                             : new Rect(right - widths[i], rect.center.y - height / 2, widths[i], height);
-                        GroupActionDrawn.Invoke(actions[i].Content.text, GUIUtility.GUIToScreenRect(PixelUtils.Snap(place)), GUI.enabled && actions[i].Enabled);
+                        GroupActionDrawn.Invoke(actions[i].Content.text, GUIUtility.GUIToScreenRect(PixelUtility.Snap(place)), GUI.enabled && actions[i].Enabled);
                         right = place.x - Gap;
                     }
                 }
             }
 
             static void DrawRoot(UISettings settings) {
-                var settingsId = settings.GetInstanceID();
+                var settingsId = settings.GetEntityId();
                 using var section = Section.Foldout(RootKey, "Root", "The prefab the game builds its UI from; empty is the package default. Edit it in Prefab Mode.");
                 Observe("Root", GUILayoutUtility.GetLastRect());
                 if (!section.Open) return;
@@ -302,7 +302,7 @@ namespace RiseOn.UI.Editor {
                     e.Use();
                 }
 
-                static void PickRoot(Rect rect, int settingsId) {
+                static void PickRoot(Rect rect, EntityId settingsId) {
                     var epoch = pageEpoch;
                     var current = EditorUtility.EntityIdToObject(settingsId) as UISettings;
                     if (current == null) return;
@@ -320,7 +320,7 @@ namespace RiseOn.UI.Editor {
             }
 
             static void DrawElements(UISettings settings) {
-                var settingsId = settings.GetInstanceID();
+                var settingsId = settings.GetEntityId();
                 var epoch = pageEpoch;
                 var rowGuids = settings.catalog.Select(entry => entry.guid).ToArray();
                 using var section = Section.Foldout(ElementsKey, "Elements", "One prefab per panel type. Elements are loaded on demand or through preload groups.", buttons: 1, padded: false);
@@ -344,7 +344,7 @@ namespace RiseOn.UI.Editor {
             }
 
             static void DrawGroups(UISettings settings) {
-                var settingsId = settings.GetInstanceID();
+                var settingsId = settings.GetEntityId();
                 var epoch = pageEpoch;
                 var identities = settings.groups.Select(Identity).ToArray();
                 using var section = Section.Foldout(GroupsKey, "Groups", "Use case preload sets; an element can belong to several groups. Apply publishes names as UIGroup.", buttons: 1, padded: false,
@@ -377,7 +377,7 @@ namespace RiseOn.UI.Editor {
                 }, marksFirstRow: true);
 
                 static void DrawGroup(UISettings settings, UISettings.Group group) {
-                    var settingsId = settings.GetInstanceID();
+                    var settingsId = settings.GetEntityId();
                     var number = group.number;
                     var epoch = pageEpoch;
                     var identity = Identity(group);
@@ -444,12 +444,12 @@ namespace RiseOn.UI.Editor {
             }
         }
 
-        internal static Action<int> ElementRemoval(int settingsId) {
+        internal static Action<int> ElementRemoval(EntityId settingsId) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             return ElementRemoval(settingsId, pageEpoch, settings != null ? settings.catalog.Select(entry => entry.guid).ToArray() : Array.Empty<string>());
         }
 
-        private static Action<int> ElementRemoval(int settingsId, int epoch, string[] guids) {
+        private static Action<int> ElementRemoval(EntityId settingsId, int epoch, string[] guids) {
             return index => {
                 var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
                 if (epoch != pageEpoch || settings == null || index < 0 || index >= guids.Length || index >= settings.catalog.Count || settings.catalog[index].guid != guids[index]) return;
@@ -457,17 +457,17 @@ namespace RiseOn.UI.Editor {
             };
         }
 
-        internal static UISettings.Group CurrentGroup(int settingsId, int number, int epoch, int identity) {
+        internal static UISettings.Group CurrentGroup(EntityId settingsId, int number, int epoch, int identity) {
             var group = ResolveGroup(settingsId, number);
             return epoch == pageEpoch && group != null && Identity(group) == identity ? group : null;
         }
 
-        internal static Action<int> MemberRemoval(int settingsId, int number) {
+        internal static Action<int> MemberRemoval(EntityId settingsId, int number) {
             var group = ResolveGroup(settingsId, number);
             return group == null ? _ => { } : MemberRemoval(settingsId, number, pageEpoch, Identity(group), group.elementGuids.ToArray());
         }
 
-        private static Action<int> MemberRemoval(int settingsId, int number, int epoch, int identity, string[] guids) {
+        private static Action<int> MemberRemoval(EntityId settingsId, int number, int epoch, int identity, string[] guids) {
             return index => {
                 var group = CurrentGroup(settingsId, number, epoch, identity);
                 if (group == null || index < 0 || index >= guids.Length || index >= group.elementGuids.Count || group.elementGuids[index] != guids[index]) return;
@@ -475,7 +475,7 @@ namespace RiseOn.UI.Editor {
             };
         }
 
-        internal static void AddElement(int settingsId, string guid) {
+        internal static void AddElement(EntityId settingsId, string guid) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || UIAddressables.Settings == null || UICatalogEditor.Panel(guid) == null) return;
             var panel = UICatalogEditor.Panel(guid);
@@ -484,7 +484,7 @@ namespace RiseOn.UI.Editor {
             UICatalogEditor.Add(settings, guid);
         }
 
-        internal static void RemoveElement(int settingsId, int index) {
+        internal static void RemoveElement(EntityId settingsId, int index) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || index < 0 || index >= settings.catalog.Count) return;
             UICatalogEditor.Remove(settings, index);
@@ -522,7 +522,7 @@ namespace RiseOn.UI.Editor {
         }
 
         // Keep transient Plan closures in their own scope: SectionRows retains the draw callbacks' display class.
-        internal static void AddGroup(int settingsId) {
+        internal static void AddGroup(EntityId settingsId) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null) return;
             var name = "NewGroup";
@@ -531,13 +531,13 @@ namespace RiseOn.UI.Editor {
             UIEditPlan.Settings(settings, "Add UI group", () => settings.groups.Add(added)).Apply();
         }
 
-        internal static void RenameGroup(int settingsId, int index, string name) {
+        internal static void RenameGroup(EntityId settingsId, int index, string name) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || index < 0 || index >= settings.groups.Count) return;
             UIEditPlan.Settings(settings, "Rename UI group", () => settings.groups[index].name = name).Apply();
         }
 
-        internal static void MoveGroup(int settingsId, int from, int to) {
+        internal static void MoveGroup(EntityId settingsId, int from, int to) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || from < 0 || from >= settings.groups.Count || to < 0 || to >= settings.groups.Count) return;
             UIEditPlan.Settings(settings, "Reorder UI groups", () => {
@@ -548,7 +548,7 @@ namespace RiseOn.UI.Editor {
         }
 
         // The header's list index remains unambiguous even when member numbers are duplicated.
-        internal static void RemoveGroup(int settingsId, int index) {
+        internal static void RemoveGroup(EntityId settingsId, int index) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || index < 0 || index >= settings.groups.Count) return;
             UIEditPlan.Settings(settings, "Remove UI group", () => {
@@ -557,7 +557,7 @@ namespace RiseOn.UI.Editor {
             }).Apply();
         }
 
-        internal static void ChangeGroupNumber(int settingsId, int index, int number) {
+        internal static void ChangeGroupNumber(EntityId settingsId, int index, int number) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || index < 0 || index >= settings.groups.Count || number <= 0
                 || settings.groups.Where((group, row) => row != index).Any(group => group.number == number)) return;
@@ -567,7 +567,7 @@ namespace RiseOn.UI.Editor {
             }).Apply();
         }
 
-        internal static UISettings.Group ResolveGroup(int settingsId, int number) {
+        internal static UISettings.Group ResolveGroup(EntityId settingsId, int number) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null) return null;
             UISettings.Group found = null;
@@ -579,7 +579,7 @@ namespace RiseOn.UI.Editor {
             return found;
         }
 
-        internal static void ToggleMember(int settingsId, int number, string guid) {
+        internal static void ToggleMember(EntityId settingsId, int number, string guid) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             var group = ResolveGroup(settingsId, number);
             if (settings == null || group == null || settings.catalog.Count(element => element.guid == guid) is not 1
@@ -589,7 +589,7 @@ namespace RiseOn.UI.Editor {
             }).Apply();
         }
 
-        internal static void RemoveMember(int settingsId, int number, int index) {
+        internal static void RemoveMember(EntityId settingsId, int number, int index) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             var group = ResolveGroup(settingsId, number);
             if (settings == null || group == null || index < 0 || index >= group.elementGuids.Count) return;
@@ -598,7 +598,7 @@ namespace RiseOn.UI.Editor {
             }).Apply();
         }
 
-        internal static void CreateRootVariant(int settingsId, string path) {
+        internal static void CreateRootVariant(EntityId settingsId, string path) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null) return;
             var variant = UIRootRules.PlanVariant(path);
@@ -609,7 +609,7 @@ namespace RiseOn.UI.Editor {
             plan.Apply();
         }
 
-        internal static void SelectRoot(int settingsId, string guid) {
+        internal static void SelectRoot(EntityId settingsId, string guid) {
             var settings = EditorUtility.EntityIdToObject(settingsId) as UISettings;
             if (settings == null || guid == null) return;
             var prefab = guid.Length is 0 ? null : AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));

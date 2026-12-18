@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,7 +19,7 @@ namespace RiseOn.UI.Editor {
 
         /// <summary>The paths of every prefab asset that can be the root.</summary>
         internal static IEnumerable<string> Roots() {
-            return AssetFindUtils.Paths("t:Prefab").Where(path => IsRoot(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
+            return AssetFindUtility.Paths("t:Prefab").Where(path => IsRoot(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
         }
 
         internal static bool Missing(UISettings settings) {

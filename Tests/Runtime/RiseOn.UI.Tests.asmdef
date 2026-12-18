@@ -4,7 +4,7 @@
     "references": [
         "RiseOn.UI",
         "UniTask",
-        "RiseOn.Utils.UI",
+        "RiseOn.Core.UI",
         "UnityEngine.UI",
         "UnityEngine.TestRunner",
         "Unity.InputSystem",

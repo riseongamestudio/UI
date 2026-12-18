@@ -1,5 +1,5 @@
 ﻿using System;
-using RiseOn.Utils.UI;
+using RiseOn.Core.UI;
 using UnityEngine;
 
 namespace RiseOn.UI.Tests {

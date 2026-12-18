@@ -2,9 +2,9 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
-using RiseOn.Transitions;
-using RiseOn.Utils;
-using RiseOn.Utils.UI;
+using RiseOn.Transition;
+using RiseOn.Core;
+using RiseOn.Core.UI;
 using Sirenix.OdinInspector;
 using UnityEngine;
 

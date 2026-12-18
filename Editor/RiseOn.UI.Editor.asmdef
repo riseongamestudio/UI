@@ -3,8 +3,8 @@
     "rootNamespace": "RiseOn.UI.Editor",
     "references": [
         "RiseOn.UI",
-        "RiseOn.Utils",
-        "RiseOn.Utils.Editor",
+        "RiseOn.Core",
+        "RiseOn.Core.Editor",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "Unity.ResourceManager",

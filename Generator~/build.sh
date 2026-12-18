@@ -3,7 +3,7 @@
 # Microsoft.CodeAnalysis 4.3, which Unity's manual asks source generators to use. Run after editing the generator.
 set -e
 cd "$(dirname "$0")"
-UNITY="${UNITY:-C:/Program Files/Unity/Hub/Editor/6000.3.19f1/Editor}"
+UNITY="${UNITY:-C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor}"
 NUGET="${NUGET:-$HOME/.nuget/packages}"
 mkdir -p ../Runtime/Generator
 "$UNITY/Data/NetCoreRuntime/dotnet.exe" exec "$UNITY/Data/DotNetSdkRoslyn/csc.dll" \
