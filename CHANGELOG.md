@@ -2,6 +2,14 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [2.0.17] - 2026-12-19
+
+- Use the corrected Unity 6.7 tooling workflow fingerprint.
+
+## [2.0.16] - 2026-12-19
+
+- Align the release workflow with the verified Unity 6.7 tooling fingerprint.
+
 ## [2.0.15] - 2026-12-19
 
 - Use the served Core UI package and the Unity 6.7 tooling contract.
