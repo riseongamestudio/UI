@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [2.0.10] - 2026-12-19
+
+- Fix Unity 6.7 editor API usage for prefab checks, serialized object references and scene handles.
+
 ## [2.0.9] - 2026-12-18
 
 - Release registry-valid package metadata and matching self-install instructions.
