@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [2.0.12] - 2026-12-19
+
+- Pin the UI package to the Unity 6.7 uGUI 2.0.0 registry dependency.
+
 ## [2.0.11] - 2026-12-19
 
 - Fix Unity 6.7 editor API usage for prefab checks, serialized object references and scene handles.
