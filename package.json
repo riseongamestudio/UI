@@ -117,7 +117,6 @@
     "| `com.riseon.transition` 2.0.1 | Tự cài theo `package.json`, từ registry RiseOn | Transition của phần tử UI |",
     "| `com.unity.addressables` 2.10.4 | Tự cài theo `package.json`, từ Unity Registry | Nạp prefab và giữ tài nguyên theo instance/nhóm |",
     "| `com.unity.inputsystem` 1.19.0 | Tự cài theo `package.json`, từ Unity Registry | Đọc input Back |",
-    "| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json`, đi kèm Unity Editor | Thành phần uGUI và prefab UI |",
     "| `floatTextHigh` | 700 | không |",
     "| `floatTextLow` | 100 | không |",
     "| `hud` | 200 | có |",
