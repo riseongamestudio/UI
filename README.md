@@ -17,10 +17,10 @@ RiseOn.UI (`com.riseon.ui`, namespace `RiseOn.UI`) là pack quản lý giao di�
 | Unity 6000.7 | | Bản đang dùng để phát triển |
 | `com.cysharp.unitask` 2.5.11 | Tự cài theo `package.json`, từ OpenUPM | Tác vụ bất đồng bộ |
 | `com.annulusgames.lit-motion` 2.0.2 | Tự cài theo `package.json`, từ OpenUPM | Điều khiển animation bằng LitMotion |
-| `com.riseon.transition` 2.0.1 | Tự cài theo `package.json`, từ registry RiseOn | Transition của phần tử UI |
-| `com.riseon.core` 8.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích dùng chung |
-| `com.riseon.core.ui` 3.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích UI |
-| `com.riseon.serialization` 5.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Dữ liệu map có thể serialize |
+| `com.riseon.transition` 2.0.2 | Tự cài theo `package.json`, từ registry RiseOn | Transition của phần tử UI |
+| `com.riseon.core` 8.0.19 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích dùng chung |
+| `com.riseon.core.ui` 3.0.1 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích UI |
+| `com.riseon.serialization` 5.0.13 | Tự cài theo `package.json`, từ registry RiseOn | Dữ liệu map có thể serialize |
 | `com.unity.inputsystem` 1.19.0 | Tự cài theo `package.json`, từ Unity Registry | Đọc input Back |
 | `com.unity.addressables` 2.10.4 | Tự cài theo `package.json`, từ Unity Registry | Nạp prefab và giữ tài nguyên theo instance/nhóm |
 | TextMesh Pro Essential Resources (`Window > TextMeshPro > Import TMP Essential Resources`) | Cài tay trong project | Prefab Page/Popup của pack dùng font LiberationSans SDF |
@@ -54,7 +54,7 @@ Project phải import TMP Essential Resources qua `Window > TextMeshPro > Import
     }
   ],
   "dependencies": {
-    "com.riseon.ui": "2.0.17"
+    "com.riseon.ui": "2.0.18"
   }
 }
 ```

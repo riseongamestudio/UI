@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [2.0.18] - 2026-12-19
+
+- Fix Unity 6.7 scene handle tracking by using the scene handle raw data type.
+
 ## [2.0.17] - 2026-12-19
 
 - Use the corrected Unity 6.7 tooling workflow fingerprint.
