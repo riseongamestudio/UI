@@ -2,9 +2,13 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
-## [2.0.12] - 2026-12-19
+## [2.0.13] - 2026-12-19
 
 - Pin the UI package to the Unity 6.7 uGUI 2.0.0 registry dependency.
+
+## [2.0.12] - 2026-12-19
+
+- Align the Core UI dependency with the Unity 6.7 registry closure.
 
 ## [2.0.11] - 2026-12-19
 

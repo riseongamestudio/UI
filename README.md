@@ -54,7 +54,7 @@ Project phải import TMP Essential Resources qua `Window > TextMeshPro > Import
     }
   ],
   "dependencies": {
-    "com.riseon.ui": "2.0.11"
+    "com.riseon.ui": "2.0.13"
   }
 }
 ```
