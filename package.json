@@ -1,10 +1,10 @@
 {
   "name": "com.riseon.ui",
-  "version": "2.0.13",
+  "version": "2.0.14",
   "displayName": "RiseOn UI",
   "description": "Screen stack, HUD, overlays and widgets for Unity uGUI",
   "unity": "6000.7",
-  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v2.0.13/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v2.0.14/README.md",
   "author": {
     "name": "RiseOn"
   },
@@ -13,7 +13,7 @@
     "com.annulusgames.lit-motion": "2.0.2",
     "com.riseon.transition": "2.0.2",
     "com.riseon.core": "8.0.19",
-    "com.riseon.core.ui": "3.0.2",
+    "com.riseon.core.ui": "3.0.3",
     "com.riseon.serialization": "5.0.13",
     "com.unity.inputsystem": "1.19.0",
     "com.unity.addressables": "2.9.1"
