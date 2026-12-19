@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using RiseOn.Core.Editor;
 using RiseOn.Core.Editor.SearchWindow;
 using UnityEditor;
+using UnityPrefabUtility = UnityEditor.PrefabUtility;
 using UnityEditor.Compilation;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace RiseOn.UI.Editor {
     internal static class UICatalogEditor {
         internal static UIElement Panel(string guid) {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid ?? ""));
-            if (prefab == null || !PrefabUtility.IsPartOfPrefabAsset(prefab)) return null;
+            if (prefab == null || !UnityPrefabUtility.IsPartOfPrefabAsset(prefab)) return null;
             if (prefab.GetComponentsInChildren<Transform>(true).Any(child => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) > 0)) return null;
             var panels = prefab.GetComponentsInChildren<UIElement>(true).Where(element => element is IPanel).ToArray();
             return panels.Length is 1 && panels[0].gameObject == prefab ? panels[0] : null;
