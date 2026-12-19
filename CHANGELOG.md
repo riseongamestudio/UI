@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [2.0.15] - 2026-12-19
+
+- Use the served Core UI package and the Unity 6.7 tooling contract.
+
 ## [2.0.14] - 2026-12-19
 
 - Pin the UI package to the Unity 6.7 uGUI 2.0.0 registry dependency.

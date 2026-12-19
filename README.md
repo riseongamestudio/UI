@@ -54,7 +54,7 @@ Project phải import TMP Essential Resources qua `Window > TextMeshPro > Import
     }
   ],
   "dependencies": {
-    "com.riseon.ui": "2.0.14"
+    "com.riseon.ui": "2.0.15"
   }
 }
 ```
@@ -185,10 +185,10 @@ smoke mở popup và guard lưu không chứng minh tương tác native kéo dà
 | [Page](Runtime/Elements/Panels/Page/Page.cs), [Popup](Runtime/Elements/Panels/Popup/Popup.cs) | Trang che panel bên dưới và popup |
 
 ## Change log
-Xem [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
-MIT, xem [LICENSE.md](LICENSE.md).
+MIT, see [LICENSE.md](LICENSE.md).
 
 
 Thay đổi qua trang setting lưu khi hết thao tác; Undo/Redo khi trang mở được DeferredSave ghi xuống đĩa. Đóng trang sẽ kết thúc nhập text và lưu settings/cấu hình tài nguyên hiện tại; sau khi đóng, Undo/Redo theo Unity (lưu khi Save Project).
