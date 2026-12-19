@@ -21,7 +21,6 @@ RiseOn.UI (`com.riseon.ui`, namespace `RiseOn.UI`) là pack quản lý giao di�
 | `com.riseon.core` 8.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích dùng chung |
 | `com.riseon.core.ui` 3.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Tiện ích UI |
 | `com.riseon.serialization` 5.0.0 | Tự cài theo `package.json`, từ registry RiseOn | Dữ liệu map có thể serialize |
-| `com.unity.ugui` 2.0.0 | Tự cài theo `package.json`, đi kèm Unity Editor | Thành phần uGUI và prefab UI |
 | `com.unity.inputsystem` 1.19.0 | Tự cài theo `package.json`, từ Unity Registry | Đọc input Back |
 | `com.unity.addressables` 2.10.4 | Tự cài theo `package.json`, từ Unity Registry | Nạp prefab và giữ tài nguyên theo instance/nhóm |
 | TextMesh Pro Essential Resources (`Window > TextMeshPro > Import TMP Essential Resources`) | Cài tay trong project | Prefab Page/Popup của pack dùng font LiberationSans SDF |
@@ -55,7 +54,7 @@ Project phải import TMP Essential Resources qua `Window > TextMeshPro > Import
     }
   ],
   "dependencies": {
-    "com.riseon.ui": "2.0.9"
+    "com.riseon.ui": "2.0.11"
   }
 }
 ```
