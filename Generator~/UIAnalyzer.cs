@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace RiseOn.UI.Generator {
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class UIAnalyzer : DiagnosticAnalyzer {
-        private const string Help = "https://github.com/riseongamestudio/UI/blob/v1.0.0/Generator~/README.md#";
+        private const string Help = "https://github.com/riseongamestudio/UI/blob/v3.0.0/Generator~/README.md#";
         private static readonly DiagnosticDescriptor creation = new(
             "RISEONUI101", "Create UI elements through UISdk",
             "{0} bypasses UI ownership; use {1}", "RiseOn.UI", DiagnosticSeverity.Warning, true,

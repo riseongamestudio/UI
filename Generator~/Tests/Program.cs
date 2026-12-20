@@ -220,7 +220,7 @@ namespace RiseOn.UI {
         await FixCase("IPanel local does not guarantee IDisposable", "async Task M() { IPanel p = await UISdk.CreateAsync<P>(); }", false);
         foreach (var descriptor in analyzer.SupportedDiagnostics) {
             var name = "help link " + descriptor.Id;
-            var expected = "https://github.com/riseongamestudio/UI/blob/v1.0.0/Generator~/README.md#" + descriptor.Id.ToLowerInvariant();
+            var expected = "https://github.com/riseongamestudio/UI/blob/v3.0.0/Generator~/README.md#" + descriptor.Id.ToLowerInvariant();
             var passed = descriptor.HelpLinkUri == expected;
             results.Add(new XElement("test-case", new XAttribute("name", name), new XAttribute("result", passed ? "Passed" : "Failed"),
                 passed ? null : new XElement("failure", "Expected " + expected + "; actual " + descriptor.HelpLinkUri)));
