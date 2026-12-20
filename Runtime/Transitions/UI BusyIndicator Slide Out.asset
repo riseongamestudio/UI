@@ -1,0 +1,137 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9755b9d8b454ece8070ac8d7db08c80, type: 3}
+  m_Name: UI BusyIndicator Slide Out
+  m_EditorClassIdentifier: RiseOn.Transition::RiseOn.Transition.TransitionSingle
+  targetType:
+    localName: IUIElement
+    namespaceName: RiseOn.UI
+    assemblyName: RiseOn.UI
+  transition:
+    rid: 7505462259408699420
+  references:
+    version: 2
+    RefIds:
+    - rid: 7505462259408699420
+      type: {class: 'TransitionUnboundTarget`1[[RiseOn.UI.IUIElement, RiseOn.UI]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        link: {fileID: 0}
+        nodes:
+          items:
+          - value:
+              rid: 7505462259408699421
+          - value:
+              rid: 7505462259408699422
+    - rid: 7505462259408699421
+      type: {class: 'TransitionBranch`2[[RiseOn.UI.IUIElement, RiseOn.UI],[UnityEngine.CanvasGroup, UnityEngine.UIModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        path: Group
+        nodes:
+          items:
+          - value:
+              rid: 7505462259408699423
+    - rid: 7505462259408699422
+      type: {class: 'TransitionBranch`2[[RiseOn.UI.IUIElement, RiseOn.UI],[UnityEngine.RectTransform, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        path: RectTF
+        nodes:
+          items:
+          - value:
+              rid: 7505462259408699424
+    - rid: 7505462259408699423
+      type: {class: 'TransitionProperty`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        member: alpha
+        modifier:
+          rid: 7505462259408699425
+    - rid: 7505462259408699424
+      type: {class: 'TransitionProperty`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector2, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        member: anchoredPosition
+        modifier:
+          rid: 7505462259408699426
+    - rid: 7505462259408699425
+      type: {class: 'MultiplicationModifier`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        from:
+          rid: 7505462259408699427
+        range: {x: 0, y: 1}
+        ease:
+          ease: 8
+          curve:
+            serializedVersion: 2
+            m_Curve:
+            - serializedVersion: 3
+              time: 0
+              value: 0
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            - serializedVersion: 3
+              time: 1
+              value: 1
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            m_PreInfinity: 2
+            m_PostInfinity: 2
+            m_RotationOrder: 4
+    - rid: 7505462259408699426
+      type: {class: 'AdditionModifier`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector2, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        from:
+          rid: 7505462259408699428
+        range: {x: 0, y: 1}
+        ease:
+          ease: 8
+          curve:
+            serializedVersion: 2
+            m_Curve:
+            - serializedVersion: 3
+              time: 0
+              value: 0
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            - serializedVersion: 3
+              time: 1
+              value: 1
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            m_PreInfinity: 2
+            m_PostInfinity: 2
+            m_RotationOrder: 4
+    - rid: 7505462259408699427
+      type: {class: 'ConstantSource`1[[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        value: 0
+    - rid: 7505462259408699428
+      type: {class: OffsetSource, ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        from:
+          direction: 2
+          customAngle: 90
+        distance: 3
+        units: 100

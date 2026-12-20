@@ -1,61 +1,262 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
-using RiseOn.Utils.Editor;
+using System.Runtime.CompilerServices;
+using System.Linq;
+using RiseOn.Serialization;
+using RiseOn.Core.Editor;
+using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
+using Sirenix.Serialization;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
 
 namespace RiseOn.UI.Editor {
+    [InitializeOnLoad]
     internal static class UIGroupUsage {
-        internal static SortedSet<string> Find(int number) {
-            var usages = new SortedSet<string>(StringComparer.Ordinal);
-            var name = System.Enum.GetName(typeof(UIGroup), number);
-            if (name != null) foreach (var path in CodeRename.Preview(typeof(UIGroup), new[] { (name, "__RiseOnRemoved_" + number) }).Paths) usages.Add(path);
-            var ids = new HashSet<int> { number };
-            var loaded = new HashSet<int>();
+        internal sealed class Use {
+            internal Type kind;
+            internal int number;
+            internal Type element;
+            internal string path;
+            internal UnityEngine.EntityId owner;
+            internal string propertyPath;
+        }
+        // Only identities and descriptions are cached. Never retain project assets or PropertyTrees.
+        private static List<Use> uses = new();
+        private static readonly string[] groupNames = Enum.GetNames(typeof(UIGroup));
+        private static readonly string[] floatTextNames = Enum.GetNames(typeof(FloatTextGroup));
+        private static bool dirty = true;
+        private static int revision;
+        private sealed class Validation {
+            internal int revision = -1;
+            internal string settings;
+            internal SettingsIssue[] issues;
+        }
+        private static readonly ConditionalWeakTable<UISettings, Validation> validations = new();
+        internal static int ValidatedUses { get; private set; }
+        internal static Action<string> inspecting;
+        internal static Action<SerializedProperty> propertyVisited;
+        internal static int PropertyTreeCount { get; private set; }
+        static UIGroupUsage() {
+            EditorApplication.projectChanged += Invalidate;
+            Undo.undoRedoPerformed += Invalidate;
+            ObjectChangeEvents.changesPublished += Changed;
+            Invalidate();
+        }
+
+        internal static void Invalidate() {
+            dirty = true;
+            if (Application.isBatchMode) return;
+            EditorApplication.delayCall -= Rebuild;
+            EditorApplication.delayCall += Rebuild;
+        }
+
+        private static void Changed(ref ObjectChangeEventStream changes) { Invalidate(); }
+
+        internal static SortedSet<string> Find(int number) => FindEnum(typeof(UIGroup), number, Enum.GetName(typeof(UIGroup), number));
+        internal static SortedSet<string> FindFloatText(int number, string name) => FindEnum(typeof(FloatTextGroup), number, Enum.GetName(typeof(FloatTextGroup), number) ?? name);
+
+        private static SortedSet<string> FindEnum(Type kind, int number, string name) {
+            dirty = true;
+            Rebuild();
+            var result = new SortedSet<string>(uses.Where(use => use.kind == kind && use.number == number).Select(use => use.path), StringComparer.Ordinal);
+            if (name != null) foreach (var path in CodeRename.Preview(kind, new[] { (name, "__RiseOnRemoved_" + number) }).Paths) result.Add(path);
+            return result;
+        }
+
+        internal static SortedSet<string> FindElement(UISettings settings, UISettings.Element element) {
+            dirty = true;
+            Rebuild();
+            var types = UnityEditor.TypeCache.GetTypesDerivedFrom<UIElement>().Where(type => type.FullName == element.typeName
+                && type.Assembly.GetName().Name == element.assemblyName).ToHashSet();
+            if (UICatalogEditor.Panel(element.guid) is { } prefab) types.Add(prefab.GetType());
+            var result = new SortedSet<string>(uses.Where(use => use.element != null && types.Contains(use.element)).Select(use => use.path), StringComparer.Ordinal);
+            foreach (var group in settings.groups.Where(group => group.elementGuids.Contains(element.guid))) result.Add($"Preload group {group.name} ({group.number})");
+            return result;
+        }
+
+        internal static IEnumerable<SettingsIssue> Issues(UISettings settings) {
+            if (dirty) return Array.Empty<SettingsIssue>();
+            var serialized = JsonUtility.ToJson(settings);
+            var validation = validations.GetValue(settings, _ => new Validation());
+            if (validation.revision != revision || validation.settings != serialized) {
+                var groups = settings.groups.Select(group => group.number).ToHashSet();
+                var floatText = settings.floatTextGroups.Select(group => group.number).ToHashSet();
+                var elements = settings.catalog.Select(element => UICatalogEditor.Panel(element.guid)?.GetType()).ToHashSet();
+                var issues = new List<SettingsIssue>();
+                foreach (var use in uses) {
+                    ValidatedUses++;
+                    if (use.kind == typeof(UIGroup) && use.number != 0 && !groups.Contains(use.number))
+                        issues.Add(Issue($"{use.path}: UIGroup {use.number} is not registered."));
+                    if (use.kind == typeof(FloatTextGroup) && use.number != 0 && !floatText.Contains(use.number))
+                        issues.Add(Issue($"{use.path}: FloatTextGroup {use.number} is not registered."));
+                    if (use.element != null && !elements.Contains(use.element))
+                        issues.Add(Issue($"{use.path}: element type {use.element.FullName} is not registered."));
+                }
+                validation.issues = issues.ToArray();
+                validation.revision = revision;
+                validation.settings = serialized;
+            }
+            return validation.issues;
+
+            static SettingsIssue Issue(string message) => new(BuildTarget.NoTarget, true, message, "Open UI settings", UISettingsProvider.Open);
+        }
+
+        internal static void Rebuild() {
+            if (!dirty) return;
+            var found = new List<Use>();
+            var loaded = new HashSet<Scene>();
             for (var i = 0; i < SceneManager.sceneCount; ++i) {
                 var scene = SceneManager.GetSceneAt(i);
                 if (!scene.isLoaded) continue;
-                loaded.Add(scene.handle);
-                InspectScene(scene, scene.path, ids, usages);
+                loaded.Add(scene);
+                InspectScene(scene, scene.path, found);
             }
             var stage = PrefabStageUtility.GetCurrentPrefabStage();
-            if (stage != null && loaded.Add(stage.scene.handle)) InspectScene(stage.scene, stage.assetPath, ids, usages);
-            foreach (var guid in AssetDatabase.FindAssets("t:Prefab t:ScriptableObject t:Scene", new[] { "Assets" })) {
+            if (stage != null && loaded.Add(stage.scene)) InspectScene(stage.scene, stage.assetPath, found);
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab t:ScriptableObject t:Scene")) {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) {
+                    if (Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Any(scene => scene.isLoaded && scene.path == path)) continue;
                     var scene = EditorSceneManager.OpenPreviewScene(path);
-                    try {
-                        InspectScene(scene, path, ids, usages);
-                    } finally {
-                        EditorSceneManager.ClosePreviewScene(scene);
-                    }
-                } else {
-                    foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path)) Inspect(asset, path, ids, usages);
-                }
+                    try { InspectScene(scene, path, found); } finally { EditorSceneManager.ClosePreviewScene(scene); }
+                } else foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path)) Inspect(asset, path, found);
             }
-            return usages;
+            var unique = new HashSet<(UnityEngine.EntityId Owner, string Property, Type Kind)>();
+            uses = found.Where(use => unique.Add((use.owner, use.propertyPath, use.kind ?? typeof(ISerType)))).ToList();
+            revision++;
+            dirty = false;
+            UISettingsValidation.Invalidate();
 
-            static void InspectScene(Scene scene, string path, HashSet<int> ids, ISet<string> usages) {
+            static void InspectScene(Scene scene, string path, List<Use> found) {
                 if (string.IsNullOrEmpty(path)) path = $"Unsaved scene {scene.name} ({scene.handle})";
-                foreach (var root in scene.GetRootGameObjects()) Inspect(root, path, ids, usages);
+                foreach (var root in scene.GetRootGameObjects()) Inspect(root, path, found);
             }
 
-            static void Inspect(UnityEngine.Object asset, string path, HashSet<int> ids, ISet<string> usages) {
-                if (!asset) return;
-                if (asset is GameObject gameObject) {
-                    foreach (var component in gameObject.GetComponentsInChildren<Component>(true)) Inspect(component, path, ids, usages);
-                    return;
+        }
+
+        internal static void Inspect(Object asset, string path, List<Use> found) {
+            if (asset == null) return;
+            if (asset is GameObject gameObject) {
+                foreach (var component in gameObject.GetComponentsInChildren<Component>(true)) Inspect(component, path, found);
+                return;
+            }
+            inspecting?.Invoke("START " + asset.GetType().FullName + " " + path);
+            using var serialized = new SerializedObject(asset);
+            var owner = asset.GetEntityId();
+            var prefix = $"{path}: {asset.name}.";
+            PropertyTree tree = null;
+            using var property = serialized.GetIterator();
+            var managed = new HashSet<long>();
+            var enter = true;
+            try {
+                while (property.Next(enter)) {
+                    // Strings and native scalar compounds cannot contain UI identities. Managed graphs can cycle.
+                    enter = property.propertyType is SerializedPropertyType.Generic
+                        || property.propertyType is SerializedPropertyType.ManagedReference && managed.Add(property.managedReferenceId);
+                    propertyVisited?.Invoke(property);
+                    var possibleEnum = property.propertyType is SerializedPropertyType.Enum
+                        && (property.enumNames.SequenceEqual(groupNames) || property.enumNames.SequenceEqual(floatTextNames));
+                    if (!possibleEnum && !property.type.StartsWith(nameof(SerType), StringComparison.Ordinal)) continue;
+                    if (tree == null) { PropertyTreeCount++; tree = PropertyTree.Create(asset); }
+                    var entry = tree.GetPropertyAtUnityPath(property.propertyPath)?.ValueEntry;
+                    var kind = entry?.TypeOfValue;
+                    var memberPath = property.propertyPath;
+                    if (kind == typeof(UIGroup) || kind == typeof(FloatTextGroup)) {
+                        found.Add(new Use { kind = kind, number = property.intValue, owner = owner,
+                            propertyPath = memberPath.Replace(".Array.data[", "["), path = prefix + memberPath });
+                        continue;
+                    }
+                    if (ResolveElement(entry?.WeakSmartValue) is { } type) found.Add(new Use { element = type, owner = owner,
+                        propertyPath = memberPath.Replace(".Array.data[", "["), path = prefix + memberPath });
                 }
-                using var serialized = new SerializedObject(asset);
-                using var tree = PropertyTree.Create(asset);
-                var property = serialized.GetIterator();
-                while (property.Next(true)) {
-                    if (property.propertyType is SerializedPropertyType.Enum && tree.GetPropertyAtUnityPath(property.propertyPath)?.ValueEntry?.TypeOfValue == typeof(UIGroup) && ids.Contains(property.intValue)) usages.Add($"{path}: {asset.name}.{property.propertyPath}");
+            } finally { tree?.Dispose(); }
+            if (asset is SerializedScriptableObject or SerializedMonoBehaviour or SerializedStateMachineBehaviour
+                or SerializedBehaviour or SerializedComponent or SerializedUnityObject or ISupportsPrefabSerialization) InspectOdin(asset, owner, prefix, found);
+            inspecting?.Invoke("END " + asset.GetType().FullName + " " + path);
+
+            static Type ResolveElement(object identity) {
+                return identity is ISerType { Type: { } type } && typeof(UIElement).IsAssignableFrom(type) ? type : null;
+            }
+
+            static void InspectOdin(Object asset, UnityEngine.EntityId owner, string prefix, List<Use> found) {
+                var overrides = asset as IOverridesSerializationPolicy;
+                var policy = overrides?.SerializationPolicy ?? SerializationPolicies.Unity;
+                var unityFields = overrides?.OdinSerializesUnityFields ?? false;
+                var visited = new HashSet<object>(ReferenceIdentity.instance);
+                var pending = new Stack<(object Value, string Path)>();
+                // Inspector visibility does not define persisted data. Use Odin's serialization policy.
+                foreach (var member in FormatterUtilities.GetSerializableMembers(asset.GetType(), policy)) {
+                    if (!UnitySerializationUtility.OdinWillSerialize(member, unityFields, policy)) continue;
+                    pending.Push((FormatterUtilities.GetMemberValue(member, asset), member.Name));
+                }
+                while (pending.Count > 0) {
+                    var (value, location) = pending.Pop();
+                    if (value == null) continue;
+                    var kind = value.GetType();
+                    if (kind == typeof(UIGroup) || kind == typeof(FloatTextGroup)) {
+                        found.Add(new Use { kind = kind, number = Convert.ToInt32(value), owner = owner, propertyPath = location, path = prefix + location });
+                        continue;
+                    }
+                    if (value is ISerType) {
+                        if (ResolveElement(value) is { } element) found.Add(new Use { element = element, owner = owner, propertyPath = location, path = prefix + location });
+                        continue;
+                    }
+                    // Unity references have their own indexed owners. Do not inspect engine internals.
+                    if (value is Object or string or Type || kind.IsPrimitive || kind.IsEnum) continue;
+                    if (!kind.IsValueType && !visited.Add(value)) continue;
+                    if (value is IDictionary dictionary) {
+                        var index = 0;
+                        foreach (DictionaryEntry entry in dictionary) {
+                            pending.Push((entry.Key, $"{location}[{index}].Key"));
+                            pending.Push((entry.Value, $"{location}[{index++}].Value"));
+                        }
+                    } else if (value is Array array) {
+                        if (array.Length is 0) continue;
+                        var coordinate = new int[array.Rank];
+                        var first = new int[array.Rank];
+                        var last = new int[array.Rank];
+                        for (var d = 0; d < array.Rank; ++d) {
+                            coordinate[d] = first[d] = array.GetLowerBound(d);
+                            last[d] = array.GetUpperBound(d);
+                        }
+                        foreach (var item in array) {
+                            pending.Push((item, $"{location}[{string.Join(",", coordinate)}]"));
+                            for (var d = coordinate.Length - 1; d >= 0; --d) {
+                                if (coordinate[d] < last[d]) { coordinate[d]++; break; }
+                                coordinate[d] = first[d];
+                            }
+                        }
+                    } else if (value is IList list) {
+                        for (var i = 0; i < list.Count; ++i) pending.Push((list[i], $"{location}[{i}]"));
+                    } else if (value is IEnumerable collection && IsElementCollection(kind, policy)) {
+                        var index = 0;
+                        foreach (var item in collection) pending.Push((item, $"{location}[{index++}]"));
+                    } else foreach (var member in FormatterUtilities.GetSerializableMembers(kind, policy))
+                        pending.Push((FormatterUtilities.GetMemberValue(member, value), $"{location}.{member.Name}"));
+                }
+
+                static bool IsElementCollection(Type type, ISerializationPolicy policy) {
+                    // Odin's collection formatters persist elements, not policy-visible implementation fields.
+                    // An arbitrary IEnumerable can expose computed, nonserialized data; never enumerate it.
+                    var formatter = FormatterLocator.GetFormatter(type, policy).GetType();
+                    if (!formatter.IsGenericType) return false;
+                    var definition = formatter.GetGenericTypeDefinition();
+                    return definition == typeof(HashSetFormatter<>) || definition == typeof(QueueFormatter<,>)
+                        || definition == typeof(StackFormatter<,>) || definition == typeof(GenericCollectionFormatter<,>);
                 }
             }
+        }
+
+        private sealed class ReferenceIdentity : IEqualityComparer<object> {
+            internal static readonly ReferenceIdentity instance = new();
+            public new bool Equals(object left, object right) => ReferenceEquals(left, right);
+            public int GetHashCode(object value) => RuntimeHelpers.GetHashCode(value);
         }
     }
 }

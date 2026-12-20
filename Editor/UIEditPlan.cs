@@ -2,8 +2,11 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using RiseOn.Utils.Editor;
+using System.Security.Cryptography;
+using System.Text;
+using RiseOn.Core.Editor;
 using UnityEditor;
+using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -16,15 +19,20 @@ namespace RiseOn.UI.Editor {
         private readonly List<Object> objects = new();
         private readonly List<Action> creations = new();
         private readonly List<Action> changes = new();
+        private readonly List<Action> committed = new();
         private readonly Dictionary<string, byte[]> files = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, bool> directories = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> trees = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> existingTreeFiles = new(StringComparer.OrdinalIgnoreCase);
         private readonly string name;
+        private bool guardsGlobalSaves;
 
         // All pack Record/Request calls pass these seams, including records with no serialized diff.
         internal static int RecordCount { get; private set; }
         internal static int RequestCount { get; private set; }
         internal static Func<UIEditPlan, bool> BeforeApply { get; set; }
+        internal static Action<Object> snapshotting;
+        internal static Action<string> capturingFile;
         internal string Problem { get; private set; }
 
         internal static void ResetCounts() { RecordCount = 0; RequestCount = 0; }
@@ -36,10 +44,42 @@ namespace RiseOn.UI.Editor {
         internal bool Reject(string reason) { Problem = reason; return false; }
         internal UIEditPlan(string name) {
             this.name = name;
-            // SDK creation can flush any loaded persistent asset through SaveAssets, even outside its output folder.
-            // These disk snapshots are transient and planning only reads bytes.
-            foreach (var asset in LoadedAssets())
-                Files(AssetDatabase.GetAssetPath(asset));
+        }
+
+        internal bool HasChanges => creations.Count > 0 || changes.Count > 0 || committed.Count > 0;
+        // CLI plans serialize evidence only. Never retain a live transaction across requests.
+        internal List<FileChange> PreviewFiles() {
+            if (!HasChanges) return new List<FileChange>();
+            return files.Select(file => new FileChange(file.Key, Hash(file.Value), "", "write"))
+                .Concat(trees.Select(tree => new FileChange(tree, TreeHash(tree), "", "writeTree")))
+                .OrderBy(change => change.path, StringComparer.Ordinal).ThenBy(change => change.operation, StringComparer.Ordinal).ToList();
+        }
+        internal string ReviewToken() => Hash(Encoding.UTF8.GetBytes(
+            string.Join("\n", objects.Where(asset => asset != null).Select(asset => AssetDatabase.GetAssetPath(asset) + ":" + EditorJsonUtility.ToJson(asset))) + "\n" +
+            string.Join("\n", PreviewFiles().Select(file => file.path + ":" + file.beforeHash + ":" + file.operation))));
+        internal void Merge(UIEditPlan other) {
+            if (other == null) return;
+            if (other.Problem != null) throw new InvalidOperationException(other.Problem);
+            Touch(other.objects.ToArray());
+            foreach (var file in other.files) files.TryAdd(file.Key, file.Value);
+            foreach (var directory in other.directories) directories.TryAdd(directory.Key, directory.Value);
+            trees.UnionWith(other.trees); existingTreeFiles.UnionWith(other.existingTreeFiles);
+            creations.AddRange(other.creations); changes.AddRange(other.changes); committed.AddRange(other.committed);
+            guardsGlobalSaves |= other.guardsGlobalSaves;
+        }
+        internal static string TreeHash(string path) => Hash(Encoding.UTF8.GetBytes(!Directory.Exists(path) ? "absent" : string.Join("\n",
+            Directory.GetFiles(path, "*", SearchOption.AllDirectories).OrderBy(file => file, StringComparer.Ordinal)
+                .Select(file => file.Replace('\\', '/') + ":" + Hash(File.ReadAllBytes(UIFilePath.ForIO(file)))))));
+        internal static string Hash(byte[] bytes) {
+            if (bytes == null) return "";
+            using var hash = SHA256.Create();
+            return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
+
+        // SDK creation/schema operations can call SaveAssets; restrict them to the declared footprint.
+        internal void GuardGlobalSaves() {
+            if (guardsGlobalSaves) return;
+            guardsGlobalSaves = true;
         }
 
         internal void Touch(params Object[] assets) {
@@ -53,36 +93,39 @@ namespace RiseOn.UI.Editor {
 
         internal void Create(Action creation) { creations.Add(creation); }
         internal void Change(Action change) { changes.Add(change); }
+        // Persistence follows native Undo's dirty marking, while still inside rollback/save scopes.
+        internal void AfterCommit(Action save) { committed.Add(save); }
 
         internal void Files(params string[] paths) {
-            foreach (var path in paths.Where(path => !string.IsNullOrEmpty(path))) {
+            foreach (var original in paths.Where(path => !string.IsNullOrEmpty(path))) {
+                var path = original.Replace('\\', '/');
                 Capture(path);
                 Capture(path + ".meta");
                 for (var parent = Path.GetDirectoryName(path); !string.IsNullOrEmpty(parent); parent = Path.GetDirectoryName(parent)) {
-                    directories.TryAdd(parent, Directory.Exists(parent));
-                    Capture(parent + ".meta");
+                    var normalized = parent.Replace('\\', '/');
+                    directories.TryAdd(normalized, Directory.Exists(normalized));
+                    Capture(normalized + ".meta");
                 }
             }
         }
 
-        // SDK creation can choose several paths. Capture the declared output tree, including absent files.
+        // Inventory existing names so SDK creation may save new outputs without reading or saving unrelated files.
         internal void Tree(string path) {
-            trees.Add(path);
+            path = path.Replace('\\', '/');
+            if (!trees.Add(path)) return;
             directories.TryAdd(path, Directory.Exists(path));
             Files(path);
             if (!Directory.Exists(path)) return;
-            foreach (var directory in Directory.GetDirectories(path, "*", SearchOption.AllDirectories)) directories.TryAdd(directory, true);
-            foreach (var file in Directory.GetFiles(path, "*", SearchOption.AllDirectories)) Capture(file);
-        }
-
-        private static IEnumerable<Object> LoadedAssets() {
-            // SaveAssets also flushes dirty prefab components and other persistent native objects.
-            return Resources.FindObjectsOfTypeAll<Object>().Where(asset => EditorUtility.IsPersistent(asset)
-                && (asset is ScriptableObject || EditorUtility.IsDirty(asset)));
+            foreach (var directory in Directory.GetDirectories(path, "*", SearchOption.AllDirectories)) directories.TryAdd(directory.Replace('\\', '/'), true);
+            foreach (var file in Directory.GetFiles(path, "*", SearchOption.AllDirectories)) existingTreeFiles.Add(file.Replace('\\', '/'));
         }
 
         private void Capture(string path) {
-            if (!files.ContainsKey(path)) files.Add(path, File.Exists(path) ? File.ReadAllBytes(path) : null);
+            path = path.Replace('\\', '/');
+            if (!files.ContainsKey(path)) {
+                capturingFile?.Invoke(path);
+                files.Add(path, File.Exists(path) ? File.ReadAllBytes(UIFilePath.ForIO(path)) : null);
+            }
         }
 
         internal void Apply() {
@@ -90,9 +133,22 @@ namespace RiseOn.UI.Editor {
             if (BeforeApply?.Invoke(this) is false) return;
             var targets = objects.Distinct().ToArray();
             // Native Undo notifies SDK listeners, which can dirty other loaded assets even on rollback.
-            var dirty = LoadedAssets().Cast<Object>()
-                .Concat(targets).Distinct().ToDictionary(asset => asset, EditorUtility.IsDirty);
-            var snapshots = dirty.Keys.ToDictionary(asset => asset, asset => new SerializedObject(asset));
+            var dirty = targets.ToDictionary(asset => asset, EditorUtility.IsDirty);
+            // Addressables marks its settings dirty on every native Undo notification, even an unrelated rollback.
+            // Capture only that listener's dirty flags; never snapshot unrelated serialized objects or files.
+            var undoObservers = Resources.FindObjectsOfTypeAll<AddressableAssetSettings>()
+                .Where(EditorUtility.IsPersistent).ToDictionary(asset => asset, EditorUtility.IsDirty);
+            using var saveScope = guardsGlobalSaves ? new UIEditPlanSaves.Scope(files.Keys, trees, existingTreeFiles) : null;
+            var snapshots = new Dictionary<Object, SerializedObject>();
+            try {
+                foreach (var asset in dirty.Keys) {
+                    snapshotting?.Invoke(asset);
+                    snapshots.Add(asset, new SerializedObject(asset));
+                }
+            } catch {
+                foreach (var snapshot in snapshots.Values) snapshot.Dispose();
+                throw;
+            }
             Undo.IncrementCurrentGroup();
             var undo = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName(name);
@@ -103,18 +159,20 @@ namespace RiseOn.UI.Editor {
                 foreach (var change in changes) change();
                 Undo.FlushUndoRecordObjects();
                 Undo.CollapseUndoOperations(undo);
+                foreach (var save in committed) save();
             } catch {
                 Undo.FlushUndoRecordObjects();
                 Undo.RevertAllDownToGroup(undo);
-                RestoreFiles(files, directories, trees);
+                RestoreFiles(files, directories, trees, existingTreeFiles);
                 // Import and SDK Undo listeners can overwrite unsaved values or serialized hash fields.
                 // Keep each original serialized stream frozen until rollback is fully imported.
                 foreach (var snapshot in snapshots.Where(snapshot => snapshot.Key != null)) {
                     using var restored = new SerializedObject(snapshot.Key);
-                    var property = snapshot.Value.GetIterator();
+                    using var property = snapshot.Value.GetIterator();
                     var enter = true;
                     while (property.Next(enter)) {
-                        if (restored.FindProperty(property.propertyPath)?.contentHash != property.contentHash) restored.CopyFromSerializedProperty(property);
+                        using var current = restored.FindProperty(property.propertyPath);
+                        if (current?.contentHash != property.contentHash) restored.CopyFromSerializedProperty(property);
                         enter = false;
                     }
                     if (restored.hasModifiedProperties) restored.ApplyModifiedPropertiesWithoutUndo();
@@ -123,6 +181,11 @@ namespace RiseOn.UI.Editor {
                     if (target.Value) EditorUtility.SetDirty(target.Key);
                     else EditorUtility.ClearDirty(target.Key);
                 }
+                foreach (var observer in undoObservers.Where(observer => observer.Key != null && !dirty.ContainsKey(observer.Key))) {
+                    if (EditorUtility.IsDirty(observer.Key) == observer.Value) continue;
+                    if (observer.Value) EditorUtility.SetDirty(observer.Key);
+                    else EditorUtility.ClearDirty(observer.Key);
+                }
                 throw;
             } finally {
                 // Bytes and resolved assets belong only to this invocation, never an Undo receipt or registry.
@@ -130,32 +193,38 @@ namespace RiseOn.UI.Editor {
                 files.Clear();
                 directories.Clear();
                 trees.Clear();
+                existingTreeFiles.Clear();
                 objects.Clear();
                 creations.Clear();
                 changes.Clear();
+                committed.Clear();
                 Undo.IncrementCurrentGroup();
+                UISettingsValidation.Invalidate();
             }
 
-            static void RestoreFiles(Dictionary<string, byte[]> files, Dictionary<string, bool> directories, HashSet<string> trees) {
+            static void RestoreFiles(Dictionary<string, byte[]> files, Dictionary<string, bool> directories, HashSet<string> trees, HashSet<string> existingTreeFiles) {
                 var refresh = false;
                 foreach (var tree in trees.Where(Directory.Exists)) {
-                    foreach (var directory in Directory.GetDirectories(tree, "*", SearchOption.AllDirectories)) directories.TryAdd(directory, false);
-                    foreach (var path in Directory.GetFiles(tree, "*", SearchOption.AllDirectories)) files.TryAdd(path, null);
+                    foreach (var directory in Directory.GetDirectories(tree, "*", SearchOption.AllDirectories)) directories.TryAdd(directory.Replace('\\', '/'), false);
+                    foreach (var path in Directory.GetFiles(tree, "*", SearchOption.AllDirectories)) {
+                        var normalized = path.Replace('\\', '/');
+                        if (!existingTreeFiles.Contains(normalized)) files.TryAdd(normalized, null);
+                    }
                 }
                 foreach (var file in files) {
                     if (file.Value == null) {
                         if (!File.Exists(file.Key)) continue;
-                        File.Delete(file.Key);
+                        File.Delete(UIFilePath.ForIO(file.Key));
                     } else {
                         // In particular, do not try to rewrite an unchanged file held with FileShare.Read.
-                        if (File.Exists(file.Key) && File.ReadAllBytes(file.Key).SequenceEqual(file.Value)) continue;
-                        Directory.CreateDirectory(Path.GetDirectoryName(file.Key)!);
-                        File.WriteAllBytes(file.Key, file.Value);
+                        if (File.Exists(file.Key) && File.ReadAllBytes(UIFilePath.ForIO(file.Key)).SequenceEqual(file.Value)) continue;
+                        Directory.CreateDirectory(UIFilePath.ForIO(Path.GetDirectoryName(file.Key)!));
+                        File.WriteAllBytes(UIFilePath.ForIO(file.Key), file.Value);
                     }
                     refresh |= !Path.GetFullPath(file.Key).StartsWith(Path.GetFullPath("Library") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
                 }
                 foreach (var directory in directories.Where(pair => !pair.Value).OrderByDescending(pair => pair.Key.Length)) {
-                    if (Directory.Exists(directory.Key) && !Directory.EnumerateFileSystemEntries(directory.Key).Any()) Directory.Delete(directory.Key);
+                    if (Directory.Exists(directory.Key) && !Directory.EnumerateFileSystemEntries(directory.Key).Any()) Directory.Delete(UIFilePath.ForIO(directory.Key));
                 }
                 // Undo creation leaves physical shells behind, even when LoadMainAssetAtPath returns null.
                 if (refresh) AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);

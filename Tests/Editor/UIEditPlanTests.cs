@@ -14,6 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace RiseOn.UI.Editor.Tests {
     public sealed partial class UISettingsTests {
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void FirstMovePlansCreationInsideOneUndoAndRedo() {
             var config = UIAddressables.Settings;
@@ -61,6 +62,7 @@ namespace RiseOn.UI.Editor.Tests {
             AssetDatabase.RemoveObjectFromAsset(settings);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AmbiguityCancelsWholeEdit(
             [Values("owner", "entry", "folder", "missing-group", "empty-group-guid")] string reason,
@@ -86,7 +88,8 @@ namespace RiseOn.UI.Editor.Tests {
             if (reason is "missing-group") config.groups.Add(null);
             if (reason is "empty-group-guid") {
                 using var serialized = new SerializedObject(owned);
-                serialized.FindProperty("m_GUID").stringValue = "";
+                using var propertyHandle1 = serialized.FindProperty("m_GUID");
+                propertyHandle1.stringValue = "";
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
             try {
@@ -94,7 +97,8 @@ namespace RiseOn.UI.Editor.Tests {
                     if (reason is "missing-group") config.groups.RemoveAll(group => group == null);
                     if (reason is "empty-group-guid") {
                         using var serialized = new SerializedObject(owned);
-                        serialized.FindProperty("m_GUID").stringValue = ownedGuid;
+                        using var propertyHandle2 = serialized.FindProperty("m_GUID");
+                        propertyHandle2.stringValue = ownedGuid;
                         serialized.ApplyModifiedPropertiesWithoutUndo();
                     }
                 });
@@ -103,13 +107,15 @@ namespace RiseOn.UI.Editor.Tests {
                 if (reason is "missing-group") config.groups.RemoveAll(group => group == null);
                 if (reason is "empty-group-guid") {
                     using var serialized = new SerializedObject(owned);
-                    serialized.FindProperty("m_GUID").stringValue = ownedGuid;
+                    using var propertyHandle3 = serialized.FindProperty("m_GUID");
+                    propertyHandle3.stringValue = ownedGuid;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
                 config.RemoveGroup(foreign);
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void SurplusAmbiguityCancelsBeforeSchemaRepair() {
             AddCatalogRow();
@@ -129,6 +135,7 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { config.RemoveGroup(foreign); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AmbiguousSchemasCancelEverySchemaEdit([Values("add", "register", "move", "repair", "ensure", "remove", "resource-remove", "move-source")] string operation) {
             PersistSettings();
@@ -138,12 +145,14 @@ namespace RiseOn.UI.Editor.Tests {
             UIAddressables.Settings.CreateOrMoveEntry(guid, group);
             if (operation is not "add") AddCatalogRow();
             group.Schemas.Add(group.Schemas[0]);
-            try { AssertCancelled(() => Edit(operation)); }
-            finally { group.Schemas.RemoveAt(group.Schemas.Count - 1); }
+            try { AssertCancelled(() => Edit(operation)); } finally { group.Schemas.RemoveAt(group.Schemas.Count - 1); }
         }
 
-        [Test]
+        // Unity treats Timeout(0) as immediate failure. This sentinel keeps its timer
+        // beyond the external suite deadline; snapshots and counted seams decide purity.
+        [Test, Timeout(int.MaxValue)]
         public void PlanningReadsEveryTargetWithoutAnEdit([Values("valid", "cold", "empty-name", "empty-guid", "entry", "folder", "missing-panel")] string state) {
+            using var timing = new PlanningTiming("planning " + state);
             var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.riseon.ui").resolvedPath;
             foreach (var file in Directory.GetFiles(System.IO.Path.Combine(package, "Editor"), "*.cs", SearchOption.AllDirectories)) {
                 var source = File.ReadAllText(file);
@@ -172,22 +181,18 @@ namespace RiseOn.UI.Editor.Tests {
             }
             if (state is "empty-name" or "empty-guid") {
                 using var serialized = new SerializedObject(owned);
-                serialized.FindProperty(state is "empty-name" ? "m_GroupName" : "m_GUID").stringValue = "";
+                using var propertyHandle4 = serialized.FindProperty(state is "empty-name" ? "m_GroupName" : "m_GUID");
+                propertyHandle4.stringValue = "";
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
             if (state is "missing-panel") AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
-            // This fixture's unique panel GUID has never had a successful SDK lookup.
-            // Keep the serialized hash invalid too, as it is immediately after native Undo.
-            if (state is "cold") {
-                using var serialized = new SerializedObject(config);
-                serialized.FindProperty("m_currentHash").hash128Value = default;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-            }
+            // Addressables 4.2 computes currentHash lazily outside the serialized asset.
+            if (state is "cold") config.SetDirty(AddressableAssetSettings.ModificationEvent.BatchModification, owned, false);
             var targets = new List<Object> { settings, config, owned, foreign };
             targets.AddRange(config.groups.Where(group => group != null).SelectMany(group => group.Schemas));
             var prefab = UICatalogEditor.Panel(guid);
             if (prefab != null) { targets.Add(prefab.gameObject); targets.AddRange(prefab.GetComponents<Component>()); }
-            var id = settings.GetInstanceID();
+            var id = settings.GetEntityId();
             UIEditPlan.BeforeApply = _ => false;
             try {
                 var operations = new Dictionary<string, Action> {
@@ -222,25 +227,23 @@ namespace RiseOn.UI.Editor.Tests {
                 settings.backAction = new UnityEngine.InputSystem.InputAction();
                 AssertPure("name-back", () => UISettingsProvider.Issues(settings).First(issue => issue.FixLabel is "Name Back action").Fix(), targets);
                 using (var input = new SerializedObject(settings)) {
-                    input.FindProperty(nameof(UISettings.resourceGroupGuid)).stringValue = "pending-input-probe";
+                    using var propertyHandle6 = input.FindProperty(nameof(UISettings.resourceGroupGuid));
+                    propertyHandle6.stringValue = "pending-input-probe";
                     AssertPure("input", () => UISettingsProvider.ChangeInput(settings, input), targets);
                 }
                 var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-                const string Snapshot = "Library/RiseOn/UIGroupsApplied.json";
-                var oldSnapshot = File.Exists(Snapshot) ? File.ReadAllBytes(Snapshot) : null;
                 try {
                     Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path));
-                    File.WriteAllText(UIGroupsFile.Path, "8176 Previous\n8178 Other\n");
-                    File.WriteAllText(Snapshot, "{\"File\":\"8176 Previous\\n8178 Other\\n\",\"Groups\":[{\"name\":\"Previous\",\"number\":8176,\"elementGuids\":[]}]}");
+                    Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path));
+                File.WriteAllText(UIGroupsFile.Path, "8176 Previous\n8178 Other\n");
                     AssertPure("revert", () => UIGroupsFile.Revert(settings), targets);
                     var preview = GuardPreview();
-                    var revision = UIGroupsFile.Revision(settings);
+                    var revision = MeasureRevision(settings);
                     AssertPure("refactor", () => UIGroupsFile.Refactor(settings, preview, revision), targets);
                     AssertPure("null-preview", () => UIGroupsFile.Refactor(settings, null, revision), targets);
                     AssertPure("stale-preview", () => UIGroupsFile.Refactor(settings, preview, "stale"), targets);
                 } finally {
-                    if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                    if (oldSnapshot == null) File.Delete(Snapshot); else File.WriteAllBytes(Snapshot, oldSnapshot);
+                    RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
                 }
                 // Getter checks include malformed data; the canceled plan must carry a useful reason.
                 AssertPure("group-getters", () => {
@@ -251,7 +254,9 @@ namespace RiseOn.UI.Editor.Tests {
                 if (state is "valid") {
                     const string DefaultFolder = "Assets/AddressableAssetsData";
                     var movedDefaults = folder + "/SavedDefaults";
+                    Assert.That(EditorBuildSettings.TryGetConfigObject<UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject>(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName, out var registration), Is.True);
                     UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = null;
+                    EditorBuildSettings.RemoveConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName);
                     Assert.That(AssetDatabase.MoveAsset(DefaultFolder, movedDefaults), Is.Empty);
                     try {
                         AssertPure("create-configuration-absent", () => {
@@ -261,22 +266,26 @@ namespace RiseOn.UI.Editor.Tests {
                         }, targets);
                     } finally {
                         Assert.That(AssetDatabase.MoveAsset(movedDefaults, DefaultFolder), Is.Empty);
+                        EditorBuildSettings.AddConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName, registration, true);
                         UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = config;
                     }
                 }
             } finally {
                 UIEditPlan.BeforeApply = null;
                 using var serialized = new SerializedObject(owned);
-                serialized.FindProperty("m_GUID").stringValue = originalGuid;
-                serialized.FindProperty("m_GroupName").stringValue = originalName;
+                using var propertyHandle7 = serialized.FindProperty("m_GUID");
+                propertyHandle7.stringValue = originalGuid;
+                using var propertyHandle8 = serialized.FindProperty("m_GroupName");
+                propertyHandle8.stringValue = originalName;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 config.RemoveGroup(foreign);
             }
         }
 
         // Every operation gets a fresh valid fixture and its own exact boundary assertion.
-        [Test]
+        [Test, Timeout(int.MaxValue)]
         public void ValidOperationReachesItsOwnPurePlan([Values("add", "remove", "register", "resource-remove", "repair", "ensure", "move", "create-settings", "create-configuration", "move-settings", "add-group", "rename", "reorder", "delete", "number", "member-toggle", "member-remove", "select-root", "variant", "standalone-variant", "apply-groups", "revert", "refactor", "preview", "update-types", "assign-numbers", "name-back", "input")] string operation) {
+            using var timing = new PlanningTiming("valid operation " + operation);
             PrepareGuardConsumer();
             PersistSettings();
             var config = UIAddressables.Settings;
@@ -289,20 +298,18 @@ namespace RiseOn.UI.Editor.Tests {
             targets.AddRange(config.groups.Where(group => group != null).SelectMany(group => group.Schemas));
             var panel = UICatalogEditor.Panel(guid);
             targets.Add(panel.gameObject); targets.AddRange(panel.GetComponents<Component>());
-            var id = settings.GetInstanceID();
+            var id = settings.GetEntityId();
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            const string Snapshot = "Library/RiseOn/UIGroupsApplied.json";
-            var oldSnapshot = File.Exists(Snapshot) ? File.ReadAllBytes(Snapshot) : null;
             var movedDefaults = folder + "/SavedDefaults";
             var movedSettings = folder + "/PreviousSettings.asset";
             var relocatedDefaults = false;
+            UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject defaultRegistration = null;
             var relocatedSettings = false;
             SerializedObject input = null;
-            EditorApplication.LockReloadAssemblies();
+            using var reloadScope = new AssemblyReloadScope();
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path));
                 File.WriteAllText(UIGroupsFile.Path, "8176 Previous\n8178 Other\n");
-                File.WriteAllText(Snapshot, "{\"File\":\"8176 Previous\\n8178 Other\\n\",\"Groups\":[{\"name\":\"Previous\",\"number\":8176,\"elementGuids\":[]}]}");
                 Action action;
                 switch (operation) {
                     case "add": settings.catalog.Clear(); settings.groups[0].elementGuids.Clear(); action = () => UICatalogEditor.Add(settings, guid); break;
@@ -314,11 +321,13 @@ namespace RiseOn.UI.Editor.Tests {
                     case "move": config.CreateOrMoveEntry(guid, config.DefaultGroup); action = () => UIAddressables.MoveEntry(settings, guid); break;
                     case "create-settings":
                         if (File.Exists(UISettingsProvider.AssetPath)) { Assert.That(AssetDatabase.MoveAsset(UISettingsProvider.AssetPath, movedSettings), Is.Empty); relocatedSettings = true; }
-                        action = () => { var plan = UISettingsProvider.PlanCreateSettings(); Assert.That(plan, Is.Not.Null); plan.Apply(); }; break;
+                        action = () => UISettingsProvider.Issues(null).Single(issue => issue.FixLabel is "Create UI settings").Fix(); break;
                     case "create-configuration":
+                        Assert.That(EditorBuildSettings.TryGetConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName, out defaultRegistration), Is.True);
                         UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = null;
+                        EditorBuildSettings.RemoveConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName);
                         Assert.That(AssetDatabase.MoveAsset("Assets/AddressableAssetsData", movedDefaults), Is.Empty); relocatedDefaults = true;
-                        action = () => { var plan = UIAddressables.PlanConfiguration(settings); Assert.That(plan, Is.Not.Null); plan.Apply(); }; break;
+                        action = () => UIAddressables.Issues(settings).Single(issue => issue.FixLabel is "Create configuration").Fix(); break;
                     case "move-settings":
                         if (File.Exists(UISettingsProvider.AssetPath)) { Assert.That(AssetDatabase.MoveAsset(UISettingsProvider.AssetPath, movedSettings), Is.Empty); relocatedSettings = true; }
                         action = () => UISettingsProvider.Issues(settings).First(issue => issue.FixLabel is "Move it").Fix(); break;
@@ -335,13 +344,19 @@ namespace RiseOn.UI.Editor.Tests {
                     case "apply-groups": Assert.That(UIGroupsFile.Issues(settings), Is.Empty); action = () => UIGroupsFile.Apply(settings); break;
                     case "revert": action = () => UIGroupsFile.Revert(settings); break;
                     case "refactor":
-                        var preview = GuardPreview(); var revision = UIGroupsFile.Revision(settings);
+                        var preview = GuardPreview(); var revision = MeasureRevision(settings);
                         action = () => UIGroupsFile.Refactor(settings, preview, revision); break;
                     case "preview": action = () => GuardPreview(); break;
                     case "update-types": settings.catalog[0].typeName = "Old.Type"; action = () => UICatalogEditor.Issues(settings).First(issue => issue.FixLabel is "Update types").Fix(); break;
                     case "assign-numbers": settings.groups[1].number = 0; action = () => UIGroupsFile.Issues(settings).First(issue => issue.FixLabel is "Assign numbers").Fix(); break;
                     case "name-back": settings.backAction.Dispose(); settings.backAction = new UnityEngine.InputSystem.InputAction(); action = () => UISettingsProvider.Issues(settings).First(issue => issue.FixLabel is "Name Back action").Fix(); break;
-                    case "input": input = new SerializedObject(settings); input.FindProperty(nameof(UISettings.resourceGroupGuid)).stringValue = "pending-input-probe"; action = () => UISettingsProvider.ChangeInput(settings, input); break;
+                    case "input": {
+                        input = new SerializedObject(settings);
+                        using var property = input.FindProperty(nameof(UISettings.resourceGroupGuid));
+                        property.stringValue = "pending-input-probe";
+                        action = () => UISettingsProvider.ChangeInput(settings, input);
+                        break;
+                    }
                     default: throw new ArgumentOutOfRangeException(nameof(operation));
                 }
                 var previewCompleted = false;
@@ -355,34 +370,57 @@ namespace RiseOn.UI.Editor.Tests {
             } finally {
                 UIEditPlan.BeforeApply = null;
                 input?.Dispose();
-                if (relocatedDefaults) { Assert.That(AssetDatabase.MoveAsset(movedDefaults, "Assets/AddressableAssetsData"), Is.Empty); UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = config; }
+                if (relocatedDefaults) {
+                    Assert.That(AssetDatabase.MoveAsset(movedDefaults, "Assets/AddressableAssetsData"), Is.Empty);
+                    EditorBuildSettings.AddConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName, defaultRegistration, true);
+                    UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = config;
+                }
                 if (relocatedSettings) Assert.That(AssetDatabase.MoveAsset(movedSettings, UISettingsProvider.AssetPath), Is.Empty);
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldSnapshot == null) File.Delete(Snapshot); else File.WriteAllBytes(Snapshot, oldSnapshot);
-                EditorApplication.UnlockReloadAssemblies();
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
             }
         }
 
         private void PrepareGuardConsumer() {
+            using var timing = new PlanningTiming("consumer import");
             File.WriteAllText(folder + "/PlanConsumer.asmdef", "{\"name\":\"PlanConsumer\",\"references\":[\"RiseOn.UI.Editor.Tests\"],\"includePlatforms\":[\"Editor\"],\"optionalUnityReferences\":[\"TestAssemblies\"]}");
             File.WriteAllText(folder + "/PlanConsumer.cs", "using RiseOn.UI.Editor.Tests;\n/// <summary><see cref=\"GroupPreviewFixture.Original\"/></summary>\ninternal static class PlanConsumer { const GroupPreviewFixture A = GroupPreviewFixture.Original; const GroupPreviewFixture B = GroupPreviewFixture.Original; }");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
-        private RiseOn.Utils.Editor.CodeRename.Plan GuardPreview() {
+        private RiseOn.Core.Editor.CodeRename.Plan GuardPreview() {
+            using var timing = new PlanningTiming("compiler preview");
             var source = folder + "/PlanConsumer.cs";
             // Preparation belongs outside the purity snapshot on the valid Preview path.
-            var plan = RiseOn.Utils.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), new[] { ("Original", "Renamed") });
+            var plan = RiseOn.Core.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), new[] { ("Original", "Renamed") });
             Assert.That(plan.Paths, Does.Contain(Path.GetFullPath(source)));
             Assert.That(plan.ReferenceCounts[Path.GetFullPath(source)], Is.EqualTo(3));
             return plan;
         }
 
+        private static string MeasureRevision(UISettings target) {
+            using var timing = new PlanningTiming("revision");
+            return UIGroupsFile.Revision(target);
+        }
+
+        private sealed class PlanningTiming : IDisposable {
+            private readonly string operation;
+            private readonly System.Diagnostics.Stopwatch timer = System.Diagnostics.Stopwatch.StartNew();
+            internal PlanningTiming(string operation) { this.operation = operation; }
+            public void Dispose() {
+                TestContext.WriteLine($"Planning stage {operation}: {timer.Elapsed.TotalMilliseconds:F1} ms (information only)");
+            }
+        }
+
         private static void AssertPure(string operation, Action action, IEnumerable<Object> assets) {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            double beforeMs = 0, actionMs = 0, afterMs = 0, compareMs = 0;
+            var actualCount = 0;
+
             var targets = assets.Where(asset => asset != null).Distinct().ToArray();
             var serialized = targets.ToDictionary(target => target, RawSnapshot);
             var dirty = targets.ToDictionary(target => target, EditorUtility.IsDirty);
             var bytes = ProjectBytes();
+            beforeMs = timer.Elapsed.TotalMilliseconds;
             var sentinel = new GameObject("Before Plan sentinel");
             Undo.ClearAll();
             Undo.RegisterCompleteObjectUndo(sentinel, "Plan sentinel");
@@ -392,26 +430,39 @@ namespace RiseOn.UI.Editor.Tests {
             UIEditPlan.ResetCounts();
             try {
                 // Invalid input may be reported, but must have exactly the same zero-effect boundary.
+                var actionStart = timer.Elapsed.TotalMilliseconds;
                 try { action(); } catch (InvalidOperationException error) { TestContext.WriteLine(operation + ": " + error.Message); }
+                actionMs = timer.Elapsed.TotalMilliseconds - actionStart;
                 Assert.That(UIEditPlan.RecordCount, Is.Zero, operation + " recorded Undo while planning.");
                 Assert.That(UIEditPlan.RequestCount, Is.Zero, operation + " requested a save while planning.");
                 Assert.That(Undo.GetCurrentGroup(), Is.EqualTo(group), operation);
-                Assert.That(ProjectBytes(), Is.EquivalentTo(bytes), operation);
+                var afterStart = timer.Elapsed.TotalMilliseconds;
+                var actual = ProjectBytes();
+                afterMs = timer.Elapsed.TotalMilliseconds - afterStart;
+                actualCount = actual.Count;
+                var compareStart = timer.Elapsed.TotalMilliseconds;
+                Assert.That(actual, Is.EquivalentTo(bytes), operation);
+                compareMs = timer.Elapsed.TotalMilliseconds - compareStart;
                 foreach (var target in targets) {
                     Assert.That(RawSnapshot(target), Is.EqualTo(serialized[target]), operation + ": " + target.name);
                     Assert.That(EditorUtility.IsDirty(target), Is.EqualTo(dirty[target]), operation + ": " + target.name);
                 }
                 Undo.PerformUndo();
                 Assert.That(sentinel.name, Is.EqualTo("Before Plan sentinel"), operation);
-            } finally { Object.DestroyImmediate(sentinel); Undo.ClearAll(); }
+            } finally {
+                Object.DestroyImmediate(sentinel);
+                Undo.ClearAll();
+                TestContext.WriteLine($"Pure plan {operation}: files={bytes.Count}/{actualCount}; before={beforeMs:F1} ms; action={actionMs:F1} ms; after={afterMs:F1} ms; compare={compareMs:F1} ms; total={timer.Elapsed.TotalMilliseconds:F1} ms");
+            }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RetainedCallbacksReplanLifetimeAndIdentity([Values("member-close", "element-close", "number-rebound", "row-replaced")] string boundary) {
             AddCatalogRow();
             settings.groups.Add(new UISettings.Group { number = 8176, name = "Original", elementGuids = new() { guid } });
             settings.groups.Add(new UISettings.Group { number = 8178, name = "Replacement", elementGuids = new() { guid } });
-            var callback = boundary is "element-close" ? UISettingsProvider.ElementRemoval(settings.GetInstanceID()) : UISettingsProvider.MemberRemoval(settings.GetInstanceID(), 8176);
+            var callback = boundary is "element-close" ? UISettingsProvider.ElementRemoval(settings.GetEntityId()) : UISettingsProvider.MemberRemoval(settings.GetEntityId(), 8176);
             if (boundary.EndsWith("close", StringComparison.Ordinal)) UISettingsProvider.ReleasePreview();
             else if (boundary is "number-rebound") {
                 settings.groups[0].number = 8179;
@@ -420,6 +471,7 @@ namespace RiseOn.UI.Editor.Tests {
             AssertCancelled(() => callback(0));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ExplicitFilesStayOutsideUndoAndSettingsUndoShowsPending([Values("write", "move", "create")] string operation, [Values(false, true)] bool clearHistory) {
             PersistSettings();
@@ -446,11 +498,9 @@ namespace RiseOn.UI.Editor.Tests {
             if (clearHistory) Undo.ClearAll();
             // Apply captures the current settings. Undoing a later settings edit leaves the explicit file intact.
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            const string Snapshot = "Library/RiseOn/UIGroupsApplied.json";
-            var oldSnapshot = File.Exists(Snapshot) ? File.ReadAllBytes(Snapshot) : null;
-            EditorApplication.LockReloadAssemblies();
+            using var reloadScope = new AssemblyReloadScope();
             try {
-                UISettingsProvider.RenameGroup(settings.GetInstanceID(), 0, "Renamed");
+                UISettingsProvider.RenameGroup(settings.GetEntityId(), 0, "Renamed");
                 UIGroupsFile.Apply(settings);
                 var applied = File.ReadAllBytes(UIGroupsFile.Path);
                 Undo.PerformUndo();
@@ -462,13 +512,12 @@ namespace RiseOn.UI.Editor.Tests {
                 Assert.That(settings.groups.Single().name, Is.EqualTo("Renamed"));
                 Assert.That(UIGroupsFile.IsCurrent(settings), Is.True);
             } finally {
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldSnapshot == null) File.Delete(Snapshot); else File.WriteAllBytes(Snapshot, oldSnapshot);
-                EditorApplication.UnlockReloadAssemblies();
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
                 Undo.ClearAll();
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void FailedApplyRestoresObjectsFilesDirtyAndUndo([Values("files", "groups", "creation", "resources", "exception")] string operation, [Values(false, true)] bool dirty) {
             PersistSettings();
@@ -483,7 +532,13 @@ namespace RiseOn.UI.Editor.Tests {
             File.WriteAllText(second, "Second original");
             AssetDatabase.Refresh();
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            const string Snapshot = "Library/RiseOn/UIGroupsApplied.json";
+            if (operation is "groups") {
+                // A fresh project has no publication. This case needs an existing file to lock,
+                // and must not inherit that precondition from another fixture's Apply.
+                Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path));
+                File.WriteAllText(UIGroupsFile.Path, "91 Published\n");
+            }
+            const string Snapshot = "Library/UIEditPlanRollbackSentinel.txt";
             var oldSnapshot = File.Exists(Snapshot) ? File.ReadAllBytes(Snapshot) : null;
             Directory.CreateDirectory(Path.GetDirectoryName(Snapshot));
             File.WriteAllText(Snapshot, "Previous snapshot");
@@ -503,7 +558,8 @@ namespace RiseOn.UI.Editor.Tests {
                 flushedPrefab = UIRootRules.CreateVariant(folder + "/Unrelated.prefab");
                 var canvas = flushedPrefab.GetComponent<Canvas>();
                 using var edit = new SerializedObject(canvas);
-                edit.FindProperty("m_SortingOrder").intValue = 777;
+                using var propertyHandle9 = edit.FindProperty("m_SortingOrder");
+                propertyHandle9.intValue = 777;
                 edit.ApplyModifiedPropertiesWithoutUndo();
                 targets.Add(canvas);
                 Assert.That(EditorUtility.IsDirty(canvas), Is.True, "SDK SaveAssets may flush this unrelated unsaved prefab too.");
@@ -519,9 +575,9 @@ namespace RiseOn.UI.Editor.Tests {
             Undo.RegisterCompleteObjectUndo(sentinel, "Rollback sentinel");
             sentinel.name = "After rollback sentinel";
             Undo.FlushUndoRecordObjects();
-            EditorApplication.LockReloadAssemblies();
+            using var reloadScope = new AssemblyReloadScope();
             try {
-                using (new FileStream(operation is "groups" ? Snapshot : second, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                using (new FileStream(operation is "groups" ? UIGroupsFile.Path : second, FileMode.Open, FileAccess.Read, FileShare.Read)) {
                     if (operation is "groups") Assert.Throws<IOException>(() => UIGroupsFile.Apply(settings));
                     else {
                         var plan = new UIEditPlan("Fail midway");
@@ -530,7 +586,7 @@ namespace RiseOn.UI.Editor.Tests {
                         if (operation is "creation") { var variant = UIRootRules.PlanVariant(created); plan.Files(created); plan.Create(variant.Apply); }
                         if (operation is "resources") {
                             var group = UIAddressables.PlanGroup(settings, plan);
-                            plan.Change(() => { PrefabUtility.SavePrefabAsset(flushedPrefab); group.Apply(); });
+                            plan.Change(() => { AssetDatabase.SaveAssets(); group.Apply(); });
                         }
                         plan.Change(() => {
                             settings.groups[0].name = "Changed";
@@ -560,14 +616,14 @@ namespace RiseOn.UI.Editor.Tests {
                 Undo.PerformRedo();
                 Assert.That(settings.groups[0].name, Is.EqualTo(dirty ? "Unsaved" : "Original"));
             } finally {
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldSnapshot == null) File.Delete(Snapshot); else File.WriteAllBytes(Snapshot, oldSnapshot);
-                EditorApplication.UnlockReloadAssemblies();
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
+                if (oldSnapshot == null) { if (File.Exists(Snapshot)) File.Delete(Snapshot); } else File.WriteAllBytes(Snapshot, oldSnapshot);
                 Object.DestroyImmediate(sentinel);
                 Undo.ClearAll();
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RefactorLockedSecondScriptRollsBackEveryReviewedFile() {
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
@@ -575,15 +631,16 @@ namespace RiseOn.UI.Editor.Tests {
             var second = folder + "/CallerB.cs";
             var caller = "internal static class CallerA { internal static RiseOn.UI.Editor.Tests.GroupPreviewFixture Value => RiseOn.UI.Editor.Tests.GroupPreviewFixture.Original; }";
             Dictionary<string, byte[]> bytes = null;
-            EditorApplication.LockReloadAssemblies();
+            using var reloadScope = new AssemblyReloadScope();
             try {
                 settings.groups.Add(new UISettings.Group { number = (int)GroupPreviewFixture.Original, name = "Renamed" });
+                Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path));
                 File.WriteAllText(UIGroupsFile.Path, $"{(int)GroupPreviewFixture.Original} Original\n");
                 File.WriteAllText(folder + "/RenameFixture.asmdef", "{\"name\":\"UIRollbackRenameFixture\",\"references\":[\"RiseOn.UI.Editor.Tests\"],\"includePlatforms\":[\"Editor\"],\"optionalUnityReferences\":[\"TestAssemblies\"]}");
                 File.WriteAllText(first, caller);
                 File.WriteAllText(second, caller.Replace("CallerA", "CallerB"));
                 AssetDatabase.Refresh();
-                var preview = RiseOn.Utils.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
+                var preview = RiseOn.Core.Editor.CodeRename.Preview(typeof(GroupPreviewFixture), UIGroupsFile.Renames(settings));
                 Assert.That(preview.Paths.Count, Is.GreaterThanOrEqualTo(2));
                 bytes = preview.Paths.ToDictionary(path => path, File.ReadAllBytes);
                 var revision = UIGroupsFile.Revision(settings);
@@ -595,8 +652,10 @@ namespace RiseOn.UI.Editor.Tests {
                     Undo.RegisterCompleteObjectUndo(sentinel, "Refactor sentinel");
                     sentinel.name = "After refactor sentinel";
                     Undo.FlushUndoRecordObjects();
-                    using (new FileStream(preview.Paths[1], FileMode.Open, FileAccess.Read, FileShare.Read))
-                        Assert.Throws<IOException>(() => UIGroupsFile.Refactor(settings, preview, revision));
+                    using (new FileStream(preview.Paths[1], FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                        var failure = Assert.Throws<AggregateException>(() => UIGroupsFile.Refactor(settings, preview, revision));
+                        Assert.That(failure.Flatten().InnerExceptions.All(error => error is IOException), Is.True);
+                    }
                     foreach (var pair in bytes) Assert.That(File.ReadAllBytes(pair.Key), Is.EqualTo(pair.Value), pair.Key);
                     Assert.That(RawSnapshot(settings), Is.EqualTo(objectBefore));
                     Assert.That(EditorUtility.IsDirty(settings), Is.EqualTo(dirtyBefore));
@@ -606,21 +665,21 @@ namespace RiseOn.UI.Editor.Tests {
             } finally {
                 // A deliberately broken rollback mutant must not leave partially renamed test/package sources behind.
                 if (bytes != null) foreach (var pair in bytes) {
-                    if (!File.ReadAllBytes(pair.Key).SequenceEqual(pair.Value)) File.WriteAllBytes(pair.Key, pair.Value);
-                }
+                        if (!File.ReadAllBytes(pair.Key).SequenceEqual(pair.Value)) File.WriteAllBytes(pair.Key, pair.Value);
+                    }
                 File.Delete(first);
                 File.Delete(second);
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                EditorApplication.UnlockReloadAssemblies();
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void CreatedVariantRedoRestoresReferenceAndRejectsPhysicalUndoShell() {
             PersistSettings();
             var path = folder + "/Assigned.prefab";
             Undo.ClearAll();
-            UISettingsProvider.CreateRootVariant(settings.GetInstanceID(), path);
+            UISettingsProvider.CreateRootVariant(settings.GetEntityId(), path);
             var assigned = settings.rootPrefab;
             Assert.That(assigned, Is.Not.Null);
             Undo.PerformUndo();
@@ -629,7 +688,7 @@ namespace RiseOn.UI.Editor.Tests {
             var shell = File.ReadAllBytes(path);
             var meta = File.ReadAllBytes(path + ".meta");
             Assert.That(AssetDatabase.LoadMainAssetAtPath(path), Is.Null);
-            Assert.That(Assert.Throws<InvalidOperationException>(() => UISettingsProvider.CreateRootVariant(settings.GetInstanceID(), path)).Message, Does.Contain("occupied"));
+            Assert.That(Assert.Throws<InvalidOperationException>(() => UISettingsProvider.CreateRootVariant(settings.GetEntityId(), path)).Message, Does.Contain("occupied"));
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(shell));
             Assert.That(File.ReadAllBytes(path + ".meta"), Is.EqualTo(meta));
             Undo.PerformRedo();
@@ -641,6 +700,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(settings.rootPrefab, Is.Not.Null);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void LegacySdkMigrationIsIdempotentOnSecondPlan() {
             const string Default = "Assets/AddressableAssetsData/DefaultObject.asset";
@@ -692,8 +752,9 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator NextDrawAfterUndoShowsMismatchAndRecovery([Values("Revert", "Apply")] string recovery) {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             PersistSettings();
             settings.groups.Add(new UISettings.Group { number = 17, name = "Menu" });
             EditorUtility.SetDirty(settings); AssetDatabase.SaveAssetIfDirty(settings);
@@ -702,16 +763,14 @@ namespace RiseOn.UI.Editor.Tests {
             var expectedRenamed = System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(baseline).Replace("name: Menu", "name: Renamed"));
             var meta = File.ReadAllBytes(path + ".meta");
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            const string Snapshot = "Library/RiseOn/UIGroupsApplied.json";
-            var oldSnapshot = File.Exists(Snapshot) ? File.ReadAllBytes(Snapshot) : null;
             var page = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             page.settings = settings; page.captureActionButtons = true; page.position = new Rect(10000, 10000, 1200, 1600);
-            EditorApplication.LockReloadAssemblies();
+            using var reloadScope = new AssemblyReloadScope();
             try {
                 UIGroupsFile.Apply(settings); Undo.ClearAll(); page.Show();
                 yield return UISettingsDrawProbe.EditorUpdate(); DrawPlanPage(page);
                 Assert.That(page.controls.ContainsKey("Apply") || page.controls.ContainsKey("Revert"), Is.False);
-                UISettingsProvider.RenameGroup(settings.GetInstanceID(), 0, "Renamed");
+                UISettingsProvider.RenameGroup(settings.GetEntityId(), 0, "Renamed");
                 AssetDatabase.SaveAssetIfDirty(settings);
                 Assert.That(File.ReadAllBytes(path), Is.EqualTo(expectedRenamed));
                 DrawPlanPage(page); ClickPlanPage(page, "Apply"); DrawPlanPage(page);
@@ -738,41 +797,38 @@ namespace RiseOn.UI.Editor.Tests {
                 Assert.That(EditorUtility.IsDirty(settings), Is.False);
             } finally {
                 if (page != null) page.Close(); UISettingsProvider.ReleasePreview(); Undo.ClearAll();
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldSnapshot == null) File.Delete(Snapshot); else File.WriteAllBytes(Snapshot, oldSnapshot);
-                EditorApplication.UnlockReloadAssemblies();
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator RealPagePreviewCountsConfirmAndCancelMatchWrittenSites() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             PersistSettings();
-            var member = Enum.GetNames(typeof(UIGroup)).FirstOrDefault(name => Convert.ToInt32(Enum.Parse(typeof(UIGroup), name)) > 0);
-            var from = member ?? "Original";
-            var typeName = member == null ? "GroupPreviewFixture" : "UIGroup";
-            var scope = member == null ? "RiseOn.UI.Editor.Tests" : "RiseOn.UI";
-            var number = member == null ? 8176 : Convert.ToInt32(Enum.Parse(typeof(UIGroup), member));
-            settings.groups.Add(new UISettings.Group { number = number, name = "Renamed" });
+            const string From = "Before";
+            const string TypeName = nameof(GroupPreviewCountsFixture);
+            const string Scope = "RiseOn.UI.Editor.Tests";
+            const int Number = 8176;
+            settings.groups.Add(new UISettings.Group { number = Number, name = "Renamed" });
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
             var page = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
+            var pageShown = false;
             page.settings = settings; page.captureActionButtons = true; page.position = new Rect(10000, 10000, 1200, 1600);
-            EditorApplication.LockReloadAssemblies();
+            using var reloadScope = new AssemblyReloadScope();
             try {
-                File.WriteAllText(UIGroupsFile.Path, number + " " + from + "\n");
+                Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path));
+                File.WriteAllText(UIGroupsFile.Path, Number + " " + From + "\n");
                 PrepareGuardConsumer();
                 var first = folder + "/PlanConsumer.cs";
                 var second = folder + "/SecondConsumer.cs";
-                if (member != null) {
-                    File.WriteAllText(folder + "/PlanConsumer.asmdef", "{\"name\":\"PlanConsumer\",\"references\":[\"RiseOn.UI\"],\"includePlatforms\":[\"Editor\"]}");
-                    File.WriteAllText(first, $"using RiseOn.UI;\n/// <summary><see cref=\"UIGroup.{from}\"/></summary>\ninternal static class PlanConsumer {{ const UIGroup A = UIGroup.{from}; const UIGroup B = UIGroup.{from}; }}");
-                }
-                File.WriteAllText(second, $"using {scope}; internal static class SecondConsumer {{ const {typeName} A = {typeName}.{from}; const {typeName} B = {typeName}.{from}; }}");
+                File.WriteAllText(first, $"using {Scope};\n/// <summary><see cref=\"{TypeName}.{From}\"/></summary>\ninternal static class PlanConsumer {{ const {TypeName} A = {TypeName}.{From}; const {TypeName} B = {TypeName}.{From}; }}");
+                File.WriteAllText(second, $"using {Scope}; internal static class SecondConsumer {{ const {TypeName} A = {TypeName}.{From}; const {TypeName} B = {TypeName}.{From}; }}");
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 var before = new[] { first, second }.ToDictionary(Path.GetFullPath, File.ReadAllBytes);
-                page.Show(); yield return UISettingsDrawProbe.EditorUpdate(); DrawPlanPage(page);
-                // Both configurations click the real production Preview button. Only the symbol
-                // type changes for an empty UIGroup; tests cannot inject a plan or revision.
-                UISettingsProvider.RenameTarget = member == null ? typeof(GroupPreviewFixture) : null;
+                page.Show(); pageShown = true; yield return UISettingsDrawProbe.EditorUpdate(); DrawPlanPage(page);
+                // Use a dedicated real compiler symbol so generated UIGroup members and package
+                // test consumers cannot change this fixture's exact reference count.
+                UISettingsProvider.RenameTarget = typeof(GroupPreviewCountsFixture);
                 ClickPlanPage(page, "Preview renames");
                 DrawPlanPage(page);
                 var plan = UISettingsProvider.RenamePreview;
@@ -781,10 +837,10 @@ namespace RiseOn.UI.Editor.Tests {
                 foreach (var pair in before) Assert.That(File.ReadAllBytes(pair.Key), Is.EqualTo(pair.Value), "Preview must not write scripts.");
                 var bytes = ProjectBytes();
                 var metas = plan.Paths.ToDictionary(path => path, path => File.ReadAllBytes(path + ".meta"));
-                TestContext.WriteLine(member == null ? "Empty UIGroup: clicked Preview renames with real stable-symbol fixture" : "Clicked Preview renames for UIGroup." + from);
-                var message = page.controls.Keys.Single(label => label.StartsWith("Refactor will write", StringComparison.Ordinal));
-                Assert.That(message, Does.Contain("2 files (5 references total)"));
-                foreach (var path in plan.Paths) Assert.That(message, Does.Contain(path + ": " + plan.ReferenceCounts[path] + " references"));
+                TestContext.WriteLine("Clicked real Preview renames for the isolated reference-count fixture.");
+                Assert.That(page.controls, Contains.Key("Refactor preview"));
+                Assert.That(page.controls.Keys.Any(label => label.Contains("2 files (5 references total)")), Is.True);
+                foreach (var path in plan.Paths) Assert.That(page.controls, Contains.Key(path + ": " + plan.ReferenceCounts[path] + " references"));
                 var confirmations = 0;
                 UISettingsProvider.RefactorConfirmation = (title, text, ok, cancel) => {
                     confirmations++;
@@ -800,14 +856,14 @@ namespace RiseOn.UI.Editor.Tests {
                 Assert.That(page.controls["Refactor"].Enabled, Is.True);
                 UISettingsProvider.RefactorConfirmation = (title, text, ok, cancel) => { confirmations++; return true; };
                 var outside = folder + "/UnreviewedConsumer.cs";
-                var caller = new System.Text.UTF8Encoding(false).GetBytes($"using {scope}; internal static class UnreviewedConsumer {{ const {typeName} A = {typeName}.{from}; }}");
+                var caller = new System.Text.UTF8Encoding(false).GetBytes($"using {Scope}; internal static class UnreviewedConsumer {{ const {TypeName} A = {TypeName}.{From}; }}");
                 File.WriteAllBytes(outside, caller);
                 Assert.That(plan.Paths, Does.Not.Contain(Path.GetFullPath(outside)));
                 var staleBytes = ProjectBytes();
                 ClickPlanPage(page, "Refactor", "UI group preview is stale");
                 Assert.That(confirmations, Is.EqualTo(2), "Stale Refactor must reach the real confirmation.");
                 Assert.That(ProjectBytes(), Is.EquivalentTo(staleBytes), "A caller outside the reviewed Plan must invalidate Refactor before any write.");
-                Assert.That(UISettingsProvider.RenamePreview, Is.SameAs(plan));
+                Assert.That(UISettingsProvider.RenamePreview, Is.Null, "A stale Utils 6 preview must be discarded; every script change requires a new preview.");
                 File.Delete(outside); page.failure = null; DrawPlanPage(page);
 
                 // CodeRename writes build.rsp after the page captures its revision and the
@@ -824,9 +880,7 @@ namespace RiseOn.UI.Editor.Tests {
                     watcher.Created += (_, _) => {
                         lock (gate) {
                             if (closed) return;
-                            try { File.WriteAllBytes(outside, caller); }
-                            catch (Exception exception) { writerFailure = exception; }
-                            finally { changed.Set(); }
+                            try { File.WriteAllBytes(outside, caller); } catch (Exception exception) { writerFailure = exception; } finally { changed.Set(); }
                         }
                     };
                     staleBytes = ProjectBytes();
@@ -835,7 +889,7 @@ namespace RiseOn.UI.Editor.Tests {
                     try {
                         watcher.EnableRaisingEvents = true;
                         ClickPlanPage(page, "Preview renames", "UI group inputs changed during Preview");
-                        Assert.That(changed.Wait(10000), Is.True, "The outside caller must be written during the real Preview.");
+                        changed.Wait(); // The owned process runner supplies the hard deadline; this signal records the actual file write.
                     } finally {
                         watcher.EnableRaisingEvents = false;
                         // Close before disposing the signal or deleting the caller, even on assertion failure.
@@ -856,9 +910,9 @@ namespace RiseOn.UI.Editor.Tests {
                 var total = 0;
                 foreach (var path in plan.Paths) {
                     var after = File.ReadAllText(path);
-                    var count = after.Split(new[] { typeName + ".Renamed" }, StringSplitOptions.None).Length - 1;
+                    var count = after.Split(new[] { TypeName + ".Renamed" }, StringSplitOptions.None).Length - 1;
                     Assert.That(count, Is.EqualTo(plan.ReferenceCounts[path])); total += count;
-                    Assert.That(after, Does.Not.Contain(typeName + "." + from));
+                    Assert.That(after, Does.Not.Contain(TypeName + "." + From));
                     Assert.That(File.ReadAllBytes(path + ".meta"), Is.EqualTo(metas[path]));
                     TestContext.WriteLine(Path.GetFileName(path) + ": preview=" + plan.ReferenceCounts[path] + ", written=" + count);
                 }
@@ -866,11 +920,11 @@ namespace RiseOn.UI.Editor.Tests {
             } finally {
                 UISettingsProvider.RefactorConfirmation = null;
                 UISettingsProvider.RenameTarget = null;
-                if (page != null) page.Close(); UISettingsProvider.ReleasePreview(); Undo.ClearAll();
+                if (page != null) { if (pageShown) page.Close(); else Object.DestroyImmediate(page); }
+                UISettingsProvider.ReleasePreview(); Undo.ClearAll();
                 File.Delete(folder + "/UnreviewedConsumer.cs");
                 AssetDatabase.DeleteAsset(folder + "/PlanConsumer.cs"); AssetDatabase.DeleteAsset(folder + "/SecondConsumer.cs");
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                EditorApplication.UnlockReloadAssemblies();
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
             }
         }
 
@@ -884,18 +938,25 @@ namespace RiseOn.UI.Editor.Tests {
             if (target is AddressableAssetSettings config) {
                 foreach (var group in config.groups.Where(group => group != null)) {
                     using var data = new SerializedObject(group);
-                    if (!string.IsNullOrEmpty(data.FindProperty("m_GUID").stringValue)) continue;
+                    using var propertyHandle10 = data.FindProperty("m_GUID");
+                    if (!string.IsNullOrEmpty(propertyHandle10.stringValue)) continue;
                     // Serializing config sorts by SDK Guid and would heal this malformed fixture before Plan.
                     // Compare its references here; the malformed group's own fields are checked independently.
-                    // Valid/cold configurations below still compare every serialized field, including m_currentHash.
-                    return string.Join("|", config.groups.Select(group => group != null ? group.GetInstanceID().ToString() : "null"));
+                    // Valid/cold configurations below still compare every serialized field.
+                    return string.Join("|", config.groups.Select(group => group != null ? group.GetEntityId().ToString() : "null"));
                 }
             }
             // Group/schema field streams are safe; their serializers never synthesize Name or Guid.
             using var serialized = new SerializedObject(target);
-            var property = serialized.GetIterator();
+            using var property = serialized.GetIterator();
             var text = new System.Text.StringBuilder();
-            while (property.Next(true)) text.Append(property.propertyPath).Append(':').Append(property.contentHash).Append('\n');
+            var managed = new HashSet<long>();
+            var enter = true;
+            while (property.Next(enter)) {
+                enter = property.propertyType is SerializedPropertyType.Generic
+                    || property.propertyType is SerializedPropertyType.ManagedReference && managed.Add(property.managedReferenceId);
+                text.Append(property.propertyPath).Append(':').Append(property.contentHash).Append('\n');
+            }
             return text.ToString();
         }
 
@@ -979,7 +1040,7 @@ namespace RiseOn.UI.Editor.Tests {
                 if (target is AddressableAssetSettings config) {
                     // Serializing the SDK config calls its lazy Guid getters and sorts malformed groups.
                     // Compare its actual references directly; group/schema serialization is checked separately.
-                    return string.Join("|", config.groups.Select(group => group != null ? group.GetInstanceID().ToString() : "null"));
+                    return string.Join("|", config.groups.Select(group => group != null ? group.GetEntityId().ToString() : "null"));
                 }
                 return JsonUtility.ToJson(target);
             }

@@ -1,0 +1,14 @@
+{
+  "name": "RiseOn.UI.Samples",
+  "rootNamespace": "RiseOn.UI.Samples",
+  "references": [
+    "RiseOn.UI",
+    "RiseOn.Core.UI",
+    "UniTask",
+    "UnityEngine.UI",
+    "Unity.InputSystem"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4_1"
+  ]
+}

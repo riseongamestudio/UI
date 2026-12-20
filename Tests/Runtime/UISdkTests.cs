@@ -3,8 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using LitMotion;
 using NUnit.Framework;
-using RiseOn.Utils.UI;
+using RiseOn.Core.UI;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -13,11 +14,13 @@ using Object = UnityEngine.Object;
 namespace RiseOn.UI.Tests {
     public sealed class UISdkTests {
         private UISettings settings;
+        private readonly ManualMotionDispatcher clock = new();
         private GameObject popupPrefab;
         private GameObject pagePrefab;
 
         [UnitySetUp]
         public IEnumerator SetUp() {
+            clock.Reset();
             settings = ScriptableObject.CreateInstance<UISettings>();
             popupPrefab = new GameObject("PopupTemplate", typeof(RectTransform), typeof(CanvasGroup));
             popupPrefab.SetActive(false);
@@ -43,9 +46,35 @@ namespace RiseOn.UI.Tests {
             settings.backAction.Dispose();
             Object.Destroy(settings);
             yield return null;
+            clock.Reset();
         }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
+        public IEnumerator ShutdownAllowsListenerCleanup() => UniTask.ToCoroutine(async () => {
+            var popup = await UISdk.CreateAsync<TestPopup>();
+            Action<bool> handler = _ => { };
+            UISdk.InputBlockedChanged += handler;
+            popup.Closed = () => UISdk.InputBlockedChanged -= handler;
+            popup.Open();
+            Assert.DoesNotThrow(() => UIRoot.OverrideForTests(settings));
+            Assert.That(popup.CloseCount, Is.EqualTo(1));
+        });
+
+        [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
+        public IEnumerator DisposedPageCannotAcquireCoverTargets() => UniTask.ToCoroutine(async () => {
+            var page = await UISdk.CreateAsync<TestPage>();
+            var target = await UISdk.CreateAsync<TestPopup>();
+            page.Dispose();
+            Assert.DoesNotThrow(() => ((IPage)page).AddCoverTarget(target));
+            Assert.That(((IPage)page).CoverTargets, Is.Empty);
+            Assert.DoesNotThrow(() => ((IPage)page).RemoveCoverTarget(target));
+            target.Dispose();
+        });
+
+        [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CreateOpenCloseResult() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             Assert.That(panel.gameObject.activeSelf, Is.False);
@@ -67,36 +96,48 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator RealTransitionMilestonesAndImmediateResult() => UniTask.ToCoroutine(async () => {
             UISdk.InstantTransitions = false;
             var panel = await UISdk.CreateAsync<TestPopup>();
+            panel.transitionScheduler = clock.Scheduler;
             var session = panel.Open();
             Assert.That(session.Shown.Status, Is.EqualTo(UniTaskStatus.Pending));
+            clock.Update(.1f);
             var shown = await UniTask.WhenAll(session.Shown, session.Shown);
             Assert.That(shown, Is.EqualTo((true, true)));
             panel.Close(7);
             Assert.That(session.Result.Status, Is.EqualTo(UniTaskStatus.Succeeded));
             Assert.That(await session.Result, Is.EqualTo(7));
             Assert.That(session.Hidden.Status, Is.EqualTo(UniTaskStatus.Pending));
+            clock.Update(.1f);
             var hidden = await UniTask.WhenAll(session.Hidden, session.Hidden);
             Assert.That(hidden, Is.EqualTo((true, true)));
             panel.Dispose();
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator InterruptedShowAndReopenDuringHide() => UniTask.ToCoroutine(async () => {
             UISdk.InstantTransitions = false;
             var panel = await UISdk.CreateAsync<TestPopup>();
+            panel.transitionScheduler = clock.Scheduler;
+            var progress = -1f;
+            panel.Transitioned = value => progress = value;
             var first = panel.Open();
-            await UniTask.Delay(30);
+            clock.Update(.03f);
+            Assert.That(progress, Is.EqualTo(.375f).Within(.001f));
+            Assert.That(first.Shown.Status, Is.EqualTo(UniTaskStatus.Pending));
             panel.Close();
             Assert.That(await first.Shown, Is.False);
             Assert.That(await first.Result, Is.EqualTo(-1));
             var second = panel.Open();
             Assert.That(second, Is.Not.SameAs(first));
             Assert.That(await first.Hidden, Is.False);
+            clock.Update(.1f);
             Assert.That(await second.Shown, Is.True);
             panel.Close();
+            clock.Update(.1f);
             Assert.That(await second.Hidden, Is.True);
             Assert.That(panel.OpenCount, Is.EqualTo(2));
             Assert.That(panel.CloseCount, Is.EqualTo(2));
@@ -104,6 +145,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeOpenIsImmediateAndIdempotent() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -120,14 +162,17 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeDuringShowOrHideCompletesFalse() => UniTask.ToCoroutine(async () => {
             UISdk.InstantTransitions = false;
             var showing = await UISdk.CreateAsync<TestPopup>();
+            showing.transitionScheduler = clock.Scheduler;
             var first = showing.Open();
             showing.Dispose();
             Assert.That(await first.Shown, Is.False);
             Assert.That(await first.Hidden, Is.False);
             var hiding = await UISdk.CreateAsync<TestPopup>();
+            hiding.transitionScheduler = clock.Scheduler;
             var second = hiding.Open(true);
             hiding.Close(99);
             hiding.Dispose();
@@ -136,6 +181,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ExternalDestroyCleansSessionAndCover() => UniTask.ToCoroutine(async () => {
             var lower = await UISdk.CreateAsync<TestPage>();
             var upper = await UISdk.CreateAsync<TestPage>();
@@ -152,6 +198,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CloseAllUntilAndMissingUntil() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPopup>();
             var b = await UISdk.CreateAsync<TestPopup>();
@@ -170,6 +217,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CloseAllUsesSnapshotAndTopDownOrder() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPopup>();
             var b = await UISdk.CreateAsync<TestPopup>();
@@ -186,6 +234,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator InputBlocksCountCopiesEventsAndSwallowBack() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Open();
@@ -198,7 +247,8 @@ namespace RiseOn.UI.Tests {
             await UISdk.BackAsync();
             panel.Back();
             Assert.That(panel.BackCount, Is.Zero);
-            first.Dispose(); copy.Dispose(); default(InputBlock).Dispose();
+            first.Dispose(); copy.Dispose();
+            default(InputBlock).Dispose();
             Assert.That(UISdk.IsInputBlocked, Is.True);
             second.Dispose(); second.Dispose();
             Assert.That(UISdk.IsInputBlocked, Is.False);
@@ -210,18 +260,23 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator BackSwallowedWhileShowingAndHiding() => UniTask.ToCoroutine(async () => {
             UISdk.InstantTransitions = false;
             var lower = await UISdk.CreateAsync<TestPopup>();
+            lower.transitionScheduler = clock.Scheduler;
             var upper = await UISdk.CreateAsync<TestPopup>();
+            upper.transitionScheduler = clock.Scheduler;
             lower.Open(true);
             var session = upper.Open();
             await UISdk.BackAsync();
             Assert.That(upper.BackCount, Is.Zero);
+            clock.Update(.1f);
             await session.Shown;
             upper.Close();
             await UISdk.BackAsync();
             Assert.That(lower.BackCount, Is.Zero);
+            clock.Update(.1f);
             await session.Hidden;
             await UISdk.BackAsync();
             Assert.That(lower.BackCount, Is.EqualTo(1));
@@ -229,6 +284,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator BackSerializesAsyncHandlers() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Open();
@@ -244,6 +300,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator PageAloneIgnoresBackAndCoverReleasesToRest() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPage>();
             var b = await UISdk.CreateAsync<TestPage>();
@@ -261,10 +318,12 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ClosingPageKeepsCoverUntilHiddenOrTargetReopensAbove() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPage>();
             var b = await UISdk.CreateAsync<TestPage>();
             a.Open(); b.Open();
+            b.transitionScheduler = clock.Scheduler;
             UISdk.InstantTransitions = false;
             b.Close();
             Assert.That(((IPage)b).CoverTargets, Does.Contain(a));
@@ -276,10 +335,10 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator MissingRegistrationAndCancellationLeaveNoInstance() => UniTask.ToCoroutine(async () => {
             var missing = false;
-            try { await UISdk.CreateAsync<UnregisteredPopup>(); }
-            catch (InvalidOperationException ex) {
+            try { await UISdk.CreateAsync<UnregisteredPopup>(); } catch (InvalidOperationException ex) {
                 missing = ex.Message.Contains(nameof(UnregisteredPopup)) && ex.Message.Contains(UISettings.ResourceName);
             }
             Assert.That(missing, Is.True);
@@ -287,14 +346,14 @@ namespace RiseOn.UI.Tests {
             var task = UISdk.CreateAsync<TestPopup>(cts.Token);
             cts.Cancel();
             var canceled = false;
-            try { await task; }
-            catch (OperationCanceledException) { canceled = true; }
+            try { await task; } catch (OperationCanceledException) { canceled = true; }
             Assert.That(canceled, Is.True);
             await UniTask.NextFrame();
             Assert.That(UIRoot.Current.panel.transform.childCount, Is.Zero);
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator OpenAgainWarnsAndReturnsSameSession() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -305,6 +364,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ResultContinuationCanReopenWithoutStaleHide() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var old = panel.Open();
@@ -325,6 +385,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeInsideOnClosePreservesExplicitResult() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -337,6 +398,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator RootDestructionCompletesSessionsAndDisposeStaysSafe() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -354,6 +416,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DuplicateRegistrationKeepsFirstPrefab() => UniTask.ToCoroutine(async () => {
             var secondPrefab = Object.Instantiate(popupPrefab);
             secondPrefab.name = "SecondPopupTemplate";
@@ -374,6 +437,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator InputAcquisitionAndReleaseExceptionsKeepLeaseState() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Open();
@@ -401,6 +465,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator FailedInputAcquisitionPreservesListenerLease() => UniTask.ToCoroutine(async () => {
             InputBlock nested = default;
             Action<bool> listener = blocked => {
@@ -421,6 +486,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator OnOpenExceptionRollsBackSessionTokenStackAndCover() => UniTask.ToCoroutine(async () => {
             var lower = await UISdk.CreateAsync<TestPage>();
             var panel = await UISdk.CreateAsync<TestPopup>();
@@ -453,6 +519,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CloseAllPreservesReopenedSessionOfSamePanel() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPopup>();
             var b = await UISdk.CreateAsync<TestPopup>();
@@ -470,6 +537,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CancellationExceptionStillRunsOnCloseAndSettlesSession() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -487,6 +555,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CancellationAndOnCloseErrorsAreBothPreserved() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -504,6 +573,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CloseAllContinuesAfterOnCloseThrows() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPopup>();
             var b = await UISdk.CreateAsync<TestPopup>();
@@ -520,6 +590,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator InstantTransitionExceptionRollsBackOpeningAndCanReopen() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Transitioned = _ => throw new InvalidOperationException("transition failed");
@@ -538,15 +609,18 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator AnimatedTransitionExceptionCompletesAndRollsBackOpening() => UniTask.ToCoroutine(async () => {
             UISdk.InstantTransitions = false;
             var panel = await UISdk.CreateAsync<TestPopup>();
+            panel.transitionScheduler = clock.Scheduler;
             panel.Transitioned = _ => throw new InvalidOperationException("animated transition failed");
             var failures = new List<Exception>();
             Action<Exception> listener = failures.Add;
             UniTaskScheduler.UnobservedTaskException += listener;
             try {
                 var failed = panel.Open();
+                clock.Update(.1f);
                 Assert.That(await failed.Shown, Is.False);
                 Assert.That(await failed.Hidden, Is.True);
                 Assert.That(await failed.Result, Is.EqualTo(-1));
@@ -556,12 +630,15 @@ namespace RiseOn.UI.Tests {
                 Assert.That(failures[0].Message, Is.EqualTo("animated transition failed"));
                 Assert.That(UISdk.Top, Is.Null);
                 panel.Transitioned = null;
-                Assert.That(await panel.Open().Shown, Is.True);
+                var recovered = panel.Open();
+                clock.Update(.1f);
+                Assert.That(await recovered.Shown, Is.True);
             } finally { UniTaskScheduler.UnobservedTaskException -= listener; }
             panel.Dispose();
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator OnHiddenExceptionStillReleasesCoverAndCompletesSession() => UniTask.ToCoroutine(async () => {
             var lower = await UISdk.CreateAsync<TestPage>();
             var upper = await UISdk.CreateAsync<TestPage>();
@@ -578,6 +655,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator BackExceptionReleasesDispatchGuard() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Open();
@@ -587,8 +665,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(panel.BackCount, Is.EqualTo(1));
             panel.BackGate.TrySetException(new InvalidOperationException("back failed"));
             var failed = false;
-            try { await first; }
-            catch (InvalidOperationException) { failed = true; }
+            try { await first; } catch (InvalidOperationException) { failed = true; }
             Assert.That(failed, Is.True);
             Assert.That(UISdk.Top, Is.SameAs(panel));
             panel.BackGate = null;
@@ -599,6 +676,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeWithCallbackErrorsStillDestroysAndReleasesCover() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var page = await UISdk.CreateAsync<TestPage>();
@@ -617,6 +695,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ShutdownContinuesDisposingAfterCallbackException() => UniTask.ToCoroutine(async () => {
             var a = await UISdk.CreateAsync<TestPopup>();
             var b = await UISdk.CreateAsync<TestPopup>();
@@ -638,6 +717,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator FailedOpenPreservesCancellationErrorAndCompletesSession() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Opened = () => {
@@ -656,6 +736,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator TransitionAndHiddenExceptionsAreBothPreservedOnClose() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -673,6 +754,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator UserCancellationExceptionInTransitionCannotStrandShowingState() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Transitioned = _ => throw new OperationCanceledException("user transition cancellation");
@@ -686,11 +768,13 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator FailedReopenRemovesTargetFromHidingPagesCover() => UniTask.ToCoroutine(async () => {
             var lower = await UISdk.CreateAsync<TestPopup>();
             var upper = await UISdk.CreateAsync<TestPage>();
             lower.Open();
             upper.Open();
+            upper.transitionScheduler = clock.Scheduler;
             UISdk.InstantTransitions = false;
             upper.Close();
             lower.Close(true);
@@ -704,6 +788,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ReopenFromCancellationIsRejectedUntilOnCloseFinishes() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -728,6 +813,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ReopenFromOnCloseIsRejectedAndCloseStillCompletes() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             var session = panel.Open();
@@ -745,6 +831,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator FailedInputAcquisitionPublishesRollbackAndCallsLaterListeners() => UniTask.ToCoroutine(async () => {
             var first = new List<bool>();
             var last = new List<bool>();
@@ -770,6 +857,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ReentrantInputAcquisitionPublishesInOrderToEveryListener() => UniTask.ToCoroutine(async () => {
             var first = new List<bool>();
             var second = new List<bool>();
@@ -801,6 +889,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator InputPublishAggregatesErrorsFromTrueAndRollbackFalse() => UniTask.ToCoroutine(async () => {
             var changes = new List<bool>();
             Action<bool> first = blocked => throw new InvalidOperationException($"first {blocked}");

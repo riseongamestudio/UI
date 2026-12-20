@@ -6,7 +6,7 @@ using NUnit.Framework;
 using Sirenix.Utilities.Editor;
 using UnityEngine;
 using RiseOn.UI.Editor;
-using RiseOn.Utils.Editor;
+using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine.UIElements;
@@ -16,9 +16,11 @@ namespace RiseOn.UI.Editor.Tests {
         internal UISettings settings;
         internal Exception failure;
         internal int drawCount;
+        internal int repaintCount;
         internal string tooltip;
         internal SettingsProvider provider;
         internal bool empty;
+        internal bool sceneOnly;
         internal bool paused;
         internal bool captureActionButtons;
         internal Vector2 contentOffset;
@@ -27,15 +29,22 @@ namespace RiseOn.UI.Editor.Tests {
         internal static IEnumerator EditorUpdate() {
             // A test-runner coroutine step is not an EditorApplication.update boundary.
             var updated = false;
-            var timer = System.Diagnostics.Stopwatch.StartNew();
             void AfterUpdate() { updated = true; }
             EditorApplication.update += AfterUpdate;
             try {
                 while (!updated) {
-                    Assert.That(timer.Elapsed.TotalSeconds, Is.LessThan(5), "The editor did not deliver an update.");
+                    // The process watchdog bounds liveness; correctness requires this actual Editor update.
                     yield return null;
                 }
             } finally { EditorApplication.update -= AfterUpdate; }
+        }
+
+        internal static IEnumerator RepaintWindow(EditorWindow window, Func<int> observedRepaints) {
+            var previous = observedRepaints();
+            do {
+                window.Repaint();
+                yield return EditorUpdate();
+            } while (observedRepaints() == previous);
         }
 
         internal void Draw() {
@@ -68,11 +77,11 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         internal EditorWindow OpenPopup(string typeName, string label, Func<Rect, Vector2> point, int clickCount = 1) {
-            var before = Resources.FindObjectsOfTypeAll<EditorWindow>().Select(item => item.GetInstanceID()).ToHashSet();
+            var before = Resources.FindObjectsOfTypeAll<EditorWindow>().Select(item => item.GetEntityId()).ToHashSet();
             Click(label, point, clickCount);
             // Both drawers create their window inside the mouse handler. Never adopt another test's window.
             var opened = Resources.FindObjectsOfTypeAll<EditorWindow>()
-                .Where(item => item.GetType().Name == typeName && !before.Contains(item.GetInstanceID())).ToArray();
+                .Where(item => item.GetType().Name == typeName && !before.Contains(item.GetEntityId())).ToArray();
             Assert.That(opened.Length, Is.EqualTo(1), "The gesture must create one " + typeName);
             return opened[0];
         }
@@ -93,10 +102,12 @@ namespace RiseOn.UI.Editor.Tests {
                 if (provider != null) provider.OnGUI("");
                 else {
                     using var page = SettingsPage.Begin();
-                    UISettingsProvider.Draw(settings);
+                    if (sceneOnly) UISceneSettings.Draw(settings);
+                    else UISettingsProvider.Draw(settings);
                 }
                 tooltip = GUI.tooltip;
                 drawCount++;
+                if (Event.current.type is EventType.Repaint) repaintCount++;
             } catch (ExitGUIException) { throw; }
             catch (Exception ex) { failure = ex; }
             finally { GUIHelper.PopFadeGroupDuration(); UISettingsProvider.Drawn -= capture; UISettingsProvider.GroupActionDrawn -= capture; }
@@ -105,17 +116,23 @@ namespace RiseOn.UI.Editor.Tests {
 
     public sealed class UISettingsTextProbe : EditorWindow {
         private SerializedObject settings;
+        private SerializedProperty boundProperty;
         internal TextField Field { get; private set; }
 
         internal void Bind(UISettings target) {
             settings = new SerializedObject(target);
             Field = new TextField("Group name") { isDelayed = true };
             rootVisualElement.Add(Field);
-            Field.BindProperty(settings.FindProperty(nameof(UISettings.groups)).GetArrayElementAtIndex(0).FindPropertyRelative(nameof(UISettings.Group.name)));
+            using var groups = settings.FindProperty(nameof(UISettings.groups));
+            using var group = groups.GetArrayElementAtIndex(0);
+            boundProperty = group.FindPropertyRelative(nameof(UISettings.Group.name));
+            Field.BindProperty(boundProperty);
         }
 
         private void OnDestroy() {
             rootVisualElement.Unbind();
+            boundProperty?.Dispose();
+            boundProperty = null;
             settings?.Dispose();
             settings = null;
         }

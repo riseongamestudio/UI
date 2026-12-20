@@ -2,6 +2,7 @@
   "name": "RiseOn.UI",
   "rootNamespace": "RiseOn.UI",
   "references": [
+    "RiseOn.TextEffect",
     "UniTask",
     "LitMotion",
     "RiseOn.Transition",
@@ -11,7 +12,8 @@
     "UnityEngine.UI",
     "Unity.InputSystem",
     "Unity.Addressables",
-    "Unity.ResourceManager"
+    "Unity.ResourceManager",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -20,7 +22,7 @@
   "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [
-    "ODIN_INSPECTOR_4"
+    "ODIN_INSPECTOR_4_1"
   ],
   "versionDefines": [],
   "noEngineReferences": false

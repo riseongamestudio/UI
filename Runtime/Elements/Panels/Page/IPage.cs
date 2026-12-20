@@ -10,7 +10,8 @@ namespace RiseOn.UI {
         protected internal IReadOnlyCollection<IPanel> CoverTargets { get; }
 
         /// <summary>
-        /// Adds a target and applies this page's cover at its current progress.
+        /// Adds a target and applies this page's cover at its current progress while its root is available.<br/>
+        /// Calls after disposal or during root shutdown do nothing.
         /// </summary>
         protected internal void AddCoverTarget(IPanel target);
 
