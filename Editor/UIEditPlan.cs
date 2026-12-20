@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using RiseOn.Core.Editor;
 using UnityEditor;
 using UnityEditor.AddressableAssets.Settings;
@@ -17,6 +19,7 @@ namespace RiseOn.UI.Editor {
         private readonly List<Object> objects = new();
         private readonly List<Action> creations = new();
         private readonly List<Action> changes = new();
+        private readonly List<Action> committed = new();
         private readonly Dictionary<string, byte[]> files = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, bool> directories = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> trees = new(StringComparer.OrdinalIgnoreCase);
@@ -43,6 +46,36 @@ namespace RiseOn.UI.Editor {
             this.name = name;
         }
 
+        internal bool HasChanges => creations.Count > 0 || changes.Count > 0 || committed.Count > 0;
+        // CLI plans serialize evidence only. Never retain a live transaction across requests.
+        internal List<FileChange> PreviewFiles() {
+            if (!HasChanges) return new List<FileChange>();
+            return files.Select(file => new FileChange(file.Key, Hash(file.Value), "", "write"))
+                .Concat(trees.Select(tree => new FileChange(tree, TreeHash(tree), "", "writeTree")))
+                .OrderBy(change => change.path, StringComparer.Ordinal).ThenBy(change => change.operation, StringComparer.Ordinal).ToList();
+        }
+        internal string ReviewToken() => Hash(Encoding.UTF8.GetBytes(
+            string.Join("\n", objects.Where(asset => asset != null).Select(asset => AssetDatabase.GetAssetPath(asset) + ":" + EditorJsonUtility.ToJson(asset))) + "\n" +
+            string.Join("\n", PreviewFiles().Select(file => file.path + ":" + file.beforeHash + ":" + file.operation))));
+        internal void Merge(UIEditPlan other) {
+            if (other == null) return;
+            if (other.Problem != null) throw new InvalidOperationException(other.Problem);
+            Touch(other.objects.ToArray());
+            foreach (var file in other.files) files.TryAdd(file.Key, file.Value);
+            foreach (var directory in other.directories) directories.TryAdd(directory.Key, directory.Value);
+            trees.UnionWith(other.trees); existingTreeFiles.UnionWith(other.existingTreeFiles);
+            creations.AddRange(other.creations); changes.AddRange(other.changes); committed.AddRange(other.committed);
+            guardsGlobalSaves |= other.guardsGlobalSaves;
+        }
+        internal static string TreeHash(string path) => Hash(Encoding.UTF8.GetBytes(!Directory.Exists(path) ? "absent" : string.Join("\n",
+            Directory.GetFiles(path, "*", SearchOption.AllDirectories).OrderBy(file => file, StringComparer.Ordinal)
+                .Select(file => file.Replace('\\', '/') + ":" + Hash(File.ReadAllBytes(UIFilePath.ForIO(file)))))));
+        internal static string Hash(byte[] bytes) {
+            if (bytes == null) return "";
+            using var hash = SHA256.Create();
+            return BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
+
         // SDK creation/schema operations can call SaveAssets; restrict them to the declared footprint.
         internal void GuardGlobalSaves() {
             if (guardsGlobalSaves) return;
@@ -60,6 +93,8 @@ namespace RiseOn.UI.Editor {
 
         internal void Create(Action creation) { creations.Add(creation); }
         internal void Change(Action change) { changes.Add(change); }
+        // Persistence follows native Undo's dirty marking, while still inside rollback/save scopes.
+        internal void AfterCommit(Action save) { committed.Add(save); }
 
         internal void Files(params string[] paths) {
             foreach (var original in paths.Where(path => !string.IsNullOrEmpty(path))) {
@@ -124,6 +159,7 @@ namespace RiseOn.UI.Editor {
                 foreach (var change in changes) change();
                 Undo.FlushUndoRecordObjects();
                 Undo.CollapseUndoOperations(undo);
+                foreach (var save in committed) save();
             } catch {
                 Undo.FlushUndoRecordObjects();
                 Undo.RevertAllDownToGroup(undo);
@@ -161,6 +197,7 @@ namespace RiseOn.UI.Editor {
                 objects.Clear();
                 creations.Clear();
                 changes.Clear();
+                committed.Clear();
                 Undo.IncrementCurrentGroup();
                 UISettingsValidation.Invalidate();
             }

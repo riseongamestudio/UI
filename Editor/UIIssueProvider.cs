@@ -6,7 +6,15 @@ using UnityEditor;
 namespace RiseOn.UI.Editor {
     [InitializeOnLoad]
     internal static class UIIssueProviderRegistration {
-        static UIIssueProviderRegistration() { ProviderRegistry.Register(new UIIssueProvider()); }
+        static UIIssueProviderRegistration() {
+            Revision.RegisterContext("ui.authoring", UISetupAction.AuthoringState);
+            var actions = new List<ICoreAction>();
+            foreach (var id in new[] { UISetupAction.Create, UISetupAction.Save, UISetupAction.Resources })
+                ProviderRegistry.Register<EmptyActionInput>(new UISetupAction(id), actions);
+            ProviderRegistry.Register<UICatalogInput>(new UISetupAction(UISetupAction.PreviewCatalog), actions);
+            ProviderRegistry.Register<UICatalogInput>(new UISetupAction(UISetupAction.ApplyCatalog), actions);
+            ProviderRegistry.Register(new UIIssueProvider(), actions.ToArray());
+        }
     }
     internal static class UIIssueIdentity {
         internal static SettingsIssue TagIf(SettingsIssue issue, bool enabled, string rule, string safe) => enabled ? Tag(issue, rule, safe) : issue;

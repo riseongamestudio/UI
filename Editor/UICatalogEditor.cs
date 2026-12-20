@@ -108,6 +108,14 @@ namespace RiseOn.UI.Editor {
 
         internal static void Add(UISettings settings, string guid) {
 
+            var plan = PlanAdd(settings, guid);
+            if (plan?.Problem == null) plan?.Apply();
+
+        }
+
+        // The UI and typed CLI share the same registration transaction.
+        internal static UIEditPlan PlanAdd(UISettings settings, string guid) {
+
             var panel = Panel(guid);
 
             if (panel == null) throw new InvalidOperationException("Choose a prefab with exactly one root panel, Hud, Widget, Toast, or BusyIndicator.");
@@ -122,7 +130,7 @@ namespace RiseOn.UI.Editor {
 
             var plan = new UIEditPlan("Add UI element");
 
-            if (!UIAddressables.PlanRegister(settings, guid, plan)) return;
+            if (!UIAddressables.PlanRegister(settings, guid, plan)) return plan;
 
             plan.Touch(settings);
 
@@ -136,7 +144,7 @@ namespace RiseOn.UI.Editor {
 
             });
 
-            plan.Apply();
+            return plan;
 
         }
 

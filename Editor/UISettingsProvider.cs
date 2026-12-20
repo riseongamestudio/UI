@@ -1388,7 +1388,7 @@ namespace RiseOn.UI.Editor {
 
         // Re-resolve the page's current objects at each draw/close; never retain an asset save registry.
 
-        private static void SaveDisplayedAssets(UISettings settings, bool force) {
+        internal static void SaveDisplayedAssets(UISettings settings, bool force) {
 
             if (settings == null) return;
 
