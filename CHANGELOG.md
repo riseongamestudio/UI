@@ -2,6 +2,13 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [3.0.1] - 2026-12-20
+
+- Add typed headless creation, settings persistence, resource preparation and catalog preview/generation through the official UI transactions.
+- Bind serialized previews to typed input, unsaved authoring and the complete reviewed file/subtree footprint; return observed file hashes after synchronous persistence.
+- Preserve no-op requests and foreign Addressables entries without modal UI or unrelated saves.
+- Require Core 8.0.21 for stable action plans across JSON transport.
+
 ## [3.0.0] - 2026-12-20
 
 - Add reusable HUD/Widget ownership, Toast/BusyIndicator sessions, FloatText, preload publication, optional Scene/Debug modules, authoring workflows, and Getting Started samples.

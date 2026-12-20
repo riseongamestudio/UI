@@ -24,7 +24,7 @@ Use Unity 6000.7.0f1 and import **Window > TextMeshPro > Import TMP Essential Re
 | TextEffect 1.0.14 | Automatic through package.json | Text styling, motion, playback and glyph effects |
 | Transition 2.0.3 | Automatic through package.json | Assigned Show and Supplied Cover/Swap/FloatText |
 | Serialization 5.0.13 | Automatic through package.json | Widget types, panel buttons, and HUD choices |
-| Core 8.0.19 | Automatic through package.json/RiseOn registry | Settings, search, and script refactoring |
+| Core 8.0.21 | Automatic through package.json/RiseOn registry | Settings, search, and script refactoring |
 | Core UI 3.0.5 | Automatic through package.json/RiseOn registry | RaycastBlocker and layout helpers; `UnityEngine.UI.SafeArea` comes from uGUI 2.7.0 |
 | uGUI 2.7.0 | Automatic through package.json/Unity registry | Canvas, controls, and TMP |
 | Input System 6.7.0 | Automatic through package.json/Unity registry | Back and the project's input module |
@@ -44,7 +44,7 @@ Add the registries and package to `Packages/manifest.json`:
     { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon", "com.google.firebase", "appsflyer-unity-plugin"] },
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "com.annulusgames", "com.google"] }
   ],
-  "dependencies": { "com.riseon.ui": "3.0.0" }
+  "dependencies": { "com.riseon.ui": "3.0.1" }
 }
 ```
 <!-- /riseon:self-install -->
