@@ -22,5 +22,7 @@ jobs:
           dotnet-version: "8.0.428"
       - name: Restore locked analyzer tests
         run: dotnet restore Generator~/Tests/AnalyzerChecks.csproj --locked-mode
-      - name: Test shipped UI generator and source contracts
-        run: dotnet run --project Generator~/Tests/AnalyzerChecks.csproj --no-restore -- .riseon-state/analyzer-checks.xml Runtime/Generator/RiseOnUIGenerator.dll
+      - name: Test UI generator source and contracts
+        run: dotnet run --project Generator~/Tests/AnalyzerChecks.csproj --no-restore
+      - name: Test exact shipped generator binary
+        run: dotnet Generator~/Tests/bin/Debug/net8.0/AnalyzerChecks.dll .riseon-state/analyzer-checks.xml Runtime/Generator/RiseOnUIGenerator.dll
