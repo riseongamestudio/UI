@@ -159,11 +159,9 @@ namespace RiseOn.UI.Editor.Tests {
             instance = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(basePrefab);
             var element = instance.GetComponent<UIElement>();
             using (var serialized = new SerializedObject(element)) {
-                using var propertyHandle9 = serialized.FindProperty(nameof(UIElement.transition));
-                var field = (AssignedTransition)propertyHandle9.boxedValue;
-                field.Asset = gameAsset;
-                using var propertyHandle10 = serialized.FindProperty(nameof(UIElement.transition));
-                propertyHandle10.boxedValue = field;
+                using var transition = serialized.FindProperty(nameof(UIElement.transition));
+                using var asset = transition.FindPropertyRelative("asset");
+                asset.objectReferenceValue = gameAsset;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
             UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(element);

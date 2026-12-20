@@ -258,11 +258,11 @@ namespace RiseOn.UI.Editor {
 
             if (!FloatTextGroupsFile.IsCurrent(settings)) yield return UIIssueIdentity.TagIf(new SettingsIssue(BuildTarget.NoTarget, true,
 
-                "FloatText group identities have unapplied changes. Apply before building.", "Edit FloatText", () => SessionState.SetBool(FloatTextSettings.Key, true)), readOnlyAI, "float-text.unapplied", "FloatText group identities have unapplied changes. Apply before building.");
+                "Apply FloatText changes before building.", "Edit FloatText", () => SessionState.SetBool(FloatTextSettings.Key, true)), readOnlyAI, "float-text.unapplied", "FloatText group identities have unapplied changes. Apply before building.");
 
             if (!readOnlyAI) foreach (var issue in UIGroupUsage.Issues(settings)) yield return readOnlyAI ? UIIssueIdentity.Tag(issue, "group-use.invalid", "A serialized UI group reference is invalid. Review UI group uses.") : issue;
 
-            if (!UIGroupsFile.IsCurrent(settings)) yield return UIIssueIdentity.TagIf(new SettingsIssue(BuildTarget.NoTarget, true, $"{UIGroupsFile.Path} does not match the groups. Apply the group catalog before building.", "Edit Groups", () => SessionState.SetBool(GroupsKey, true)), readOnlyAI, "groups.unapplied", "UI group identities have unapplied changes. Apply the group catalog before building.");
+            if (!UIGroupsFile.IsCurrent(settings)) yield return UIIssueIdentity.TagIf(new SettingsIssue(BuildTarget.NoTarget, true, "Apply UI group changes before building.", "Edit Groups", () => SessionState.SetBool(GroupsKey, true)), readOnlyAI, "groups.unapplied", "UI group identities have unapplied changes. Apply the group catalog before building.");
 
 
 
@@ -464,11 +464,11 @@ namespace RiseOn.UI.Editor {
 
                 var actions = new List<(GUIContent, bool)>();
 
-                if (problem == null) actions.Add((new GUIContent("Revert", "Restore the published group identities"), true));
-
                 if (valid) actions.Add((new GUIContent("Apply"), true));
 
-                const string PendingMessage = "The group catalog has unapplied changes. Apply updates UIGroup; Revert restores published identities. Apply alone does not rename script references.";
+                if (problem == null) actions.Add((new GUIContent("Revert", "Restore the published group identities"), true));
+
+                const string PendingMessage = "UI groups have unapplied changes. Apply updates UIGroup. Revert restores published names and IDs. Use Preview renames to update scripts.";
 
                 var picked = HelpBoxUtility.Draw(PendingMessage, MessageType.Warning, actions.ToArray());
 
@@ -618,7 +618,7 @@ namespace RiseOn.UI.Editor {
 
                 var line = EditorGUILayout.GetControlRect();
 
-                var value = EditorGUI.PrefixLabel(line, new GUIContent("Root Custom"));
+                var value = EditorGUI.PrefixLabel(line, new GUIContent("Prefab"));
 
                 const float CreateWidth = 104;
 
@@ -632,7 +632,7 @@ namespace RiseOn.UI.Editor {
 
                 }
 
-                ObjectField(field, settings.rootPrefab, UIRootRules.Missing(settings) ? "Missing (GameObject)" : "Package default", rect => PickRoot(rect, settingsId));
+                ObjectField(field, settings.rootPrefab, UIRootRules.Missing(settings) ? "Missing (GameObject)" : "Default", rect => PickRoot(rect, settingsId));
 
                 Observe("Root prefab", field);
 

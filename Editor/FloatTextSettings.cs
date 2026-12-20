@@ -69,14 +69,16 @@ namespace RiseOn.UI.Editor {
             }
             if (!section.Open) return;
             if (!FloatTextGroupsFile.IsCurrent(settings)) {
-                HelpBoxUtility.Draw("FloatText has unapplied changes. Apply publishes FloatTextGroup. Revert restores published identities; Apply does not rename scripts.", MessageType.Warning);
-                using (new EditorGUILayout.HorizontalScope()) {
-                    using (new EditorGUI.DisabledScope(!FloatTextGroupsFile.CanApply(settings))) {
-                        if (GUILayout.Button("Apply")) { FloatTextGroupsFile.Apply(settings); preview = null; GUIUtility.ExitGUI(); }
-                    }
-                    using (new EditorGUI.DisabledScope(FloatTextGroupsFile.RevertProblem() != null)) {
-                        if (GUILayout.Button("Revert")) { FloatTextGroupsFile.Revert(settings); preview = null; GUIUtility.ExitGUI(); }
-                    }
+                var actions = new List<(GUIContent, bool)>();
+                if (FloatTextGroupsFile.CanApply(settings)) actions.Add((new GUIContent("Apply"), true));
+                if (FloatTextGroupsFile.RevertProblem() == null) actions.Add((new GUIContent("Revert", "Restore the published group identities"), true));
+                const string PendingMessage = "FloatText groups have unapplied changes. Apply updates FloatTextGroup. Revert restores published names and IDs. Use Preview renames to update scripts.";
+                var picked = HelpBoxUtility.Draw(PendingMessage, MessageType.Warning, actions.ToArray());
+                if (picked >= 0) {
+                    if (actions[picked].Item1.text is "Revert") FloatTextGroupsFile.Revert(settings);
+                    else FloatTextGroupsFile.Apply(settings);
+                    preview = null;
+                    GUIUtility.ExitGUI();
                 }
                 DrawRenames(settings);
             }

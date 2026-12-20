@@ -57,13 +57,6 @@ namespace RiseOn.UI.Tests {
             return popup;
         }
 
-        private static void Field(UIElement owner, string name, object value) {
-            using var serialized = new SerializedObject(owner);
-            using var propertyHandle1 = serialized.FindProperty(name);
-            propertyHandle1.boxedValue = value;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
         private TransitionSingle Fade(float from = 0f) {
             var asset = ScriptableObject.CreateInstance<TransitionSingle>();
             var fade = new TransitionUnboundTarget<IPanel>();
@@ -140,7 +133,7 @@ namespace RiseOn.UI.Tests {
                 field.Custom.Add((IPanel)popup).Branch(static p => p.Group).Add(static g => g.alpha,
                     new MultiplicationModifier<CanvasGroup, float>(new ConstantSource<float>(0f), Ease.Linear));
             }
-            Field(popup, nameof(UIElement.transition), field);
+            popup.transition = field;
             var start = System.Diagnostics.Stopwatch.StartNew();
             var show = ((IUIElement)popup).ShowAsync();
             clock.Update(.16);
@@ -156,7 +149,7 @@ namespace RiseOn.UI.Tests {
         [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ReversalContinuesFromCurrentProgressAndCancellationReleasesRun() => UniTask.ToCoroutine(async () => {
             var popup = Popup(1f);
-            Field(popup, nameof(UIElement.transition), new AssignedTransition { Asset = Fade(), Target = popup });
+            popup.transition = new AssignedTransition { Asset = Fade(), Target = popup };
             var show = ((IUIElement)popup).ShowAsync();
             clock.Update(.2);
             var before = ((IPanel)popup).Group.alpha;
@@ -208,7 +201,7 @@ namespace RiseOn.UI.Tests {
                 new AdditionModifier<RectTransform, Vector2>(new ConstantSource<Vector2>(new Vector2(-100f, 0f))));
             list.Priority.Items.Add(TransitionPriorityItem.Inline(fade));
             list.Priority.Items.Add(TransitionPriorityItem.Inline(slide));
-            Field(covering, nameof(Page<Unit>.coverTransition), field);
+            ((Page<Unit>)covering).coverTransition = field;
             ((IUIElement)covering).ShowImmediate();
             ((IPage)covering).AddCoverTarget((IPanel)popup);
             ((IPage)covering).AddCoverTarget((IPanel)page);
@@ -229,7 +222,7 @@ namespace RiseOn.UI.Tests {
             fade.Branch(static p => p.Group).Add(static g => g.alpha,
                 new MultiplicationModifier<CanvasGroup, float>(new ConstantSource<float>(0f)));
             field.Custom.Items.Add(TransitionPriorityItem.Inline(fade));
-            Field(covering, nameof(Page<Unit>.coverTransition), field);
+            ((Page<Unit>)covering).coverTransition = field;
             ((IUIElement)covering).ShowImmediate();
             ((IPage)covering).AddCoverTarget((IPanel)target);
             Assert.That(((IPanel)target).Group.alpha, Is.EqualTo(1f).Within(.001f));
@@ -262,7 +255,7 @@ namespace RiseOn.UI.Tests {
             var covering = Prefab("Page");
             var first = Prefab("Popup");
             var second = Prefab("Page");
-            Field(covering, nameof(Page<Unit>.coverTransition), new SuppliedTransition<IPanel>());
+            ((Page<Unit>)covering).coverTransition = new SuppliedTransition<IPanel>();
             ((IUIElement)covering).ShowImmediate();
             LogAssert.Expect(LogType.Error, "RiseOn Transitions: Missing transition asset.");
             ((IPage)covering).AddCoverTarget((IPanel)first);
@@ -285,7 +278,7 @@ namespace RiseOn.UI.Tests {
                 Assert.Ignore("Asset Database frozen Transitions regression lane: opt in with RISEON_UI_VERIFY_FROZEN_TRANSITIONS=1.");
             UITestLane.RequireAssetDatabase();
             var popup = Popup(10f);
-            Field(popup, nameof(UIElement.transition), new AssignedTransition { Target = popup });
+            popup.transition = new AssignedTransition { Target = popup };
             LogAssert.Expect(LogType.Error, "RiseOn Transitions: Missing Single asset.");
             var show = ((IUIElement)popup).ShowAsync();
             Assert.That(show.Status, Is.EqualTo(UniTaskStatus.Succeeded),
@@ -315,7 +308,7 @@ namespace RiseOn.UI.Tests {
                 AssetDatabase.SaveAssetIfDirty(gameAsset);
                 template = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(basePrefab);
                 var element = template.GetComponent<UIElement>();
-                Field(element, "transition", new AssignedTransition { Asset = gameAsset, Target = element });
+                element.transition = new AssignedTransition { Asset = gameAsset, Target = element };
                 UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(element);
                 var variant = UnityEditor.PrefabUtility.SaveAsPrefabAsset(template, folder + "/Game Popup.prefab");
                 Assert.That(UnityEditor.PrefabUtility.GetPrefabAssetType(variant), Is.EqualTo(PrefabAssetType.Variant));
@@ -344,9 +337,9 @@ namespace RiseOn.UI.Tests {
         public IEnumerator SourceChangesTakeEffectOnNextRun() => UniTask.ToCoroutine(async () => {
             var popup = Popup(.2f);
             var field = new AssignedTransition { Asset = Fade(), Target = popup };
-            Field(popup, nameof(UIElement.transition), field);
+            popup.transition = field;
             var show = ((IUIElement)popup).ShowAsync();
-            Field(popup, nameof(UIElement.transition), new AssignedTransition { Asset = Fade(.5f), Target = popup });
+            popup.transition = new AssignedTransition { Asset = Fade(.5f), Target = popup };
             var hide = ((IUIElement)popup).HideAsync();
             Assert.That(await show, Is.False);
             clock.Update(1);
