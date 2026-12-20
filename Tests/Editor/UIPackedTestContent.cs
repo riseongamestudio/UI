@@ -20,7 +20,7 @@ namespace RiseOn.UI.Editor.Tests {
 
         [MenuItem("RiseOn/UI Integration/Build Packed", priority = 1000)]
         private static void Packed() {
-            if (AssetDatabase.IsValidFolder(FixtureFolder) || UISettingsProvider.Find() != null)
+            if (Directory.Exists(FixtureFolder) || File.Exists(FixtureFolder + ".meta") || AssetDatabase.IsValidFolder(FixtureFolder) || UISettingsProvider.Find() != null)
                 throw new InvalidOperationException("Packed content requires its own clean test project.");
             PersistedSettingsFixture.Begin(ReceiptKey, SettingsPath);
             try { Prepare(); }
@@ -109,14 +109,17 @@ namespace RiseOn.UI.Editor.Tests {
         [MenuItem("RiseOn/UI Integration/Restore Packed Settings", priority = 1000)]
         private static void Restore() {
             if (!PersistedSettingsFixture.IsActive(ReceiptKey)) return;
+            // Importing a previous default while the temporary groups exist can register
+            // those groups with it again. Remove the owned assets before restoring bytes.
+            if (AssetDatabase.IsValidFolder(FixtureFolder) && !AssetDatabase.DeleteAsset(FixtureFolder))
+                throw new IOException("Could not remove the packed UI fixture.");
             PersistedSettingsFixture.Restore(ReceiptKey);
-            AssetDatabase.DeleteAsset(FixtureFolder);
         }
 
         [MenuItem("RiseOn/UI Integration/Verify Packed Restore", priority = 1000)]
         private static void VerifyRestored() {
             PersistedSettingsFixture.VerifyRestored(ReceiptKey);
-            if (AssetDatabase.LoadAssetAtPath<UISettings>(SettingsPath) != null)
+            if (Directory.Exists(FixtureFolder) || AssetDatabase.LoadAssetAtPath<UISettings>(SettingsPath) != null)
                 throw new InvalidOperationException("Packed fixture settings still exist after restore.");
         }
     }

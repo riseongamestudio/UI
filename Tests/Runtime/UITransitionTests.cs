@@ -257,7 +257,7 @@ namespace RiseOn.UI.Tests {
             var second = Prefab("Page");
             ((Page<Unit>)covering).coverTransition = new SuppliedTransition<IPanel>();
             ((IUIElement)covering).ShowImmediate();
-            LogAssert.Expect(LogType.Error, "RiseOn Transitions: Missing transition asset.");
+            LogAssert.Expect(LogType.Error, "RiseOn Transition: Missing transition asset.");
             ((IPage)covering).AddCoverTarget((IPanel)first);
             ((IPage)covering).AddCoverTarget((IPanel)second);
             ((IPage)covering).RemoveCoverTarget((IPanel)first);
@@ -279,7 +279,7 @@ namespace RiseOn.UI.Tests {
             UITestLane.RequireAssetDatabase();
             var popup = Popup(10f);
             popup.transition = new AssignedTransition { Target = popup };
-            LogAssert.Expect(LogType.Error, "RiseOn Transitions: Missing Single asset.");
+            LogAssert.Expect(LogType.Error, "RiseOn Transition: Missing Single asset.");
             var show = ((IUIElement)popup).ShowAsync();
             Assert.That(show.Status, Is.EqualTo(UniTaskStatus.Succeeded),
                 "An invalid definition must skip Duration and its input blocker, just as an instant show does.");

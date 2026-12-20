@@ -20,6 +20,7 @@ namespace RiseOn.UI.Tests {
             public bool restored;
             public bool hadDefaultObject;
             public string addressablesPath;
+            public int playModeBuilder;
             public string profilePath;
             public string[] scenePaths;
             public bool[] sceneEnabled;
@@ -61,6 +62,7 @@ namespace RiseOn.UI.Tests {
                 hadDefaultObject = EditorBuildSettings.TryGetConfigObject(AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName,
                     out AddressableAssetSettingsDefaultObject _),
                 addressablesPath = configPath,
+                playModeBuilder = config == null ? -1 : config.ActivePlayModeDataBuilderIndex,
                 profilePath = profile != null && profile.overrideGlobalScenes ? AssetDatabase.GetAssetPath(profile) : "",
                 scenePaths = scenes.Select(scene => scene.path).ToArray(),
                 sceneEnabled = scenes.Select(scene => scene.enabled).ToArray(),
@@ -128,6 +130,7 @@ namespace RiseOn.UI.Tests {
                 AssetDatabase.DeleteAsset(AssetDatabase.GetAssetPath(fixtureSelector));
             }
 
+            if (config != null) config.ActivePlayModeDataBuilderIndex = receipt.playModeBuilder;
             var scenes = receipt.scenePaths.Select((path, index) => new EditorBuildSettingsScene(path, receipt.sceneEnabled[index])).ToArray();
             var profile = ReadProfile(receipt);
             if (profile != null) {
@@ -146,13 +149,20 @@ namespace RiseOn.UI.Tests {
                 if (originalMeta != null) File.WriteAllBytes(metaPath, originalMeta);
                 else if (!directory.hadMeta && File.Exists(metaPath)) File.Delete(metaPath);
             }
+            VerifyContents(receipt);
             receipt.restored = true;
             File.WriteAllText(PathFor(key), JsonUtility.ToJson(receipt));
-            VerifyRestored(key);
         }
 
         internal static void VerifyRestored(string key) {
             if (Read(key) is not { restored: true } receipt) throw new InvalidOperationException("No restored settings receipt: " + key);
+            VerifyContents(receipt);
+        }
+
+        private static void VerifyContents(Receipt receipt) {
+            var selected = AddressableAssetSettingsDefaultObject.Settings;
+            if (selected != null && selected.ActivePlayModeDataBuilderIndex != receipt.playModeBuilder)
+                throw new InvalidOperationException("Addressables Play Mode builder was not restored.");
             var hasSelector = EditorBuildSettings.TryGetConfigObject(AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName,
                 out AddressableAssetSettingsDefaultObject _);
             if (hasSelector != receipt.hadDefaultObject
