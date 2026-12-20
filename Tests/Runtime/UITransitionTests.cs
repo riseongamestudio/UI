@@ -271,11 +271,7 @@ namespace RiseOn.UI.Tests {
 
         [UnityTest]
         [NUnit.Framework.Timeout(int.MaxValue)]
-        [Explicit("Asset Database frozen Transitions regression lane; select this test explicitly until phase 7b.")]
         public IEnumerator BrokenAssignedShowCompletesInstantly() => UniTask.ToCoroutine(async () => {
-            // Unity's PlayMode adapter can include explicit tests when selecting an assembly.
-            if (System.Environment.GetEnvironmentVariable("RISEON_UI_VERIFY_FROZEN_TRANSITIONS") is not "1")
-                Assert.Ignore("Asset Database frozen Transitions regression lane: opt in with RISEON_UI_VERIFY_FROZEN_TRANSITIONS=1.");
             UITestLane.RequireAssetDatabase();
             var popup = Popup(10f);
             popup.transition = new AssignedTransition { Target = popup };
@@ -285,6 +281,11 @@ namespace RiseOn.UI.Tests {
                 "An invalid definition must skip Duration and its input blocker, just as an instant show does.");
             Assert.That(await show, Is.True);
             Assert.That(((IPanel)popup).State, Is.EqualTo(UIElementState.Shown));
+            Assert.That(popup.GetComponentInChildren<RiseOn.Core.UI.RaycastBlocker>(true).raycastTarget, Is.False);
+            var hide = ((IUIElement)popup).HideAsync();
+            Assert.That(hide.Status, Is.EqualTo(UniTaskStatus.Succeeded));
+            Assert.That(await hide, Is.True);
+            Assert.That(((IPanel)popup).State, Is.EqualTo(UIElementState.Hidden));
             Assert.That(popup.GetComponentInChildren<RiseOn.Core.UI.RaycastBlocker>(true).raycastTarget, Is.False);
         });
 

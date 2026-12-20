@@ -162,10 +162,10 @@ namespace RiseOn.UI {
                     if (trans.IsSameAs(@this.curTransOp)) {
                         var target = isShow ? 1f : 0f;
                         var distance = Mathf.Abs(target - @this.transProgress);
-                        if (instant || @this.transDuration <= 0f || distance <= 0f) {
+                        @this.transitionRun ??= @this.transition.Begin(@this, @this.destroyCancellationToken);
+                        if (instant || !@this.transitionRun.IsValid || @this.transDuration <= 0f || distance <= 0f) {
                             SetTransProgress(@this, trans, target);
                         } else {
-                            @this.transitionRun ??= @this.transition.Begin(@this, @this.destroyCancellationToken);
                             @this.transitionRun.Apply(@this.transProgress);
                             await LMotion
                                 .Create(@this.transProgress, target, @this.transDuration * distance)
@@ -216,8 +216,6 @@ namespace RiseOn.UI {
             }
 
             static void SetTransProgress(UIElement @this, TransitionOp trans, float t) {
-                @this.transitionRun ??= @this.transition.Begin(@this, @this.destroyCancellationToken);
-
                 @this.transProgress = t;
                 @this.transitionRun.Apply(t);
                 if (trans.IsSameAs(@this.curTransOp)) @this.OnTransition(t);
