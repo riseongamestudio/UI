@@ -1,0 +1,30 @@
+name: UI generator and ownership checks
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  generator-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOTNET_ADD_GLOBAL_TOOLS_TO_PATH: "false"
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: "false"
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.428"
+      - name: Restore locked analyzer tests
+        run: dotnet restore Generator~/Tests/AnalyzerChecks.csproj --locked-mode
+      - name: Test UI generator source and contracts
+        run: dotnet run --project Generator~/Tests/AnalyzerChecks.csproj --no-restore
+      - name: Test exact shipped generator binary
+        run: |
+          mkdir -p .riseon-state
+          dotnet Generator~/Tests/bin/Debug/net8.0/AnalyzerChecks.dll .riseon-state/analyzer-checks.xml Runtime/Generator/RiseOnUIGenerator.dll

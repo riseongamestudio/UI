@@ -1,26 +1,29 @@
 {
-    "name": "RiseOn.UI.Editor",
-    "rootNamespace": "RiseOn.UI.Editor",
-    "references": [
-        "RiseOn.UI",
-        "RiseOn.Core",
-        "RiseOn.Core.Editor",
-        "Unity.Addressables",
-        "Unity.Addressables.Editor",
-        "Unity.ResourceManager",
-        "Unity.InputSystem"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [
-        "ODIN_INSPECTOR_4_1"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "RiseOn.UI.Editor",
+  "rootNamespace": "RiseOn.UI.Editor",
+  "references": [
+    "RiseOn.TextEffect",
+    "RiseOn.UI",
+    "RiseOn.Core",
+    "RiseOn.Core.Editor",
+    "Unity.Addressables",
+    "Unity.Addressables.Editor",
+    "Unity.ResourceManager",
+    "Unity.InputSystem",
+    "RiseOn.Serialization",
+    "RiseOn.Transition"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4_1"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

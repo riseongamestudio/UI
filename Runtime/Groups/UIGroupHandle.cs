@@ -11,6 +11,9 @@ namespace RiseOn.UI {
             this.id = id;
         }
 
+        internal UIResources Resources => resources;
+        internal long Id => id;
+
         public void Dispose() {
             resources?.ReleaseGroup(id);
         }

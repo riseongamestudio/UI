@@ -1,0 +1,20 @@
+{
+  "name": "RiseOn.UI.Debug",
+  "rootNamespace": "RiseOn.UI.Debug",
+  "references": [
+    "RiseOn.Debug.Tools",
+    "RiseOn.Core.UI"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4_1",
+    "UI_SUPPORT_DEBUG",
+    "UNITY_EDITOR || DEBUG_TOOLS"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.riseon.debug",
+      "expression": "[5.0.0,6.0.0)",
+      "define": "UI_SUPPORT_DEBUG"
+    }
+  ]
+}

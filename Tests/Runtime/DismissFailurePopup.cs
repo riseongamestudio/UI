@@ -24,6 +24,7 @@ namespace RiseOn.UI.Tests {
 
         public void Configure() {
             transDuration = .08f;
+            transition.Source = RiseOn.Transition.TransitionSource.Custom;
             var blocker = new GameObject("TransitionBlocker", typeof(RectTransform), typeof(RaycastBlocker));
             blocker.transform.SetParent(transform, false);
             transBlocker = blocker.GetComponent<RaycastBlocker>();

@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9755b9d8b454ece8070ac8d7db08c80, type: 3}
+  m_Name: UI Widget Show
+  m_EditorClassIdentifier: RiseOn.Transition::RiseOn.Transition.TransitionSingle
+  targetType:
+    localName: UIElement
+    namespaceName: RiseOn.UI
+    assemblyName: RiseOn.UI
+  transition:
+    rid: 7505462259481051141
+  references:
+    version: 2
+    RefIds:
+    - rid: 7505462259481051141
+      type: {class: 'TransitionUnboundTarget`1[[RiseOn.UI.UIElement, RiseOn.UI]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        link: {fileID: 0}
+        nodes:
+          items:
+          - value:
+              rid: 7505462259481051142
+    - rid: 7505462259481051142
+      type: {class: 'TransitionBranch`2[[RiseOn.UI.UIElement, RiseOn.UI],[UnityEngine.RectTransform, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        path: RectTF
+        nodes:
+          items:
+          - value:
+              rid: 7505462259481051143
+    - rid: 7505462259481051143
+      type: {class: 'TransitionProperty`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        member: localScale
+        modifier:
+          rid: 7505462259481051144
+    - rid: 7505462259481051144
+      type: {class: 'BlendModifier`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        to:
+          rid: 7505462259481051145
+        weight: 1
+        range: {x: 0, y: 1}
+        ease:
+          ease: 8
+          curve:
+            serializedVersion: 2
+            m_Curve:
+            - serializedVersion: 3
+              time: 0
+              value: 0
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            - serializedVersion: 3
+              time: 1
+              value: 1
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            m_PreInfinity: 2
+            m_PostInfinity: 2
+            m_RotationOrder: 4
+    - rid: 7505462259481051145
+      type: {class: 'ConstantSource`1[[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        value: {x: 0, y: 0, z: 0}

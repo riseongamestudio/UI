@@ -1,15 +1,26 @@
 ﻿using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using RiseOn.Core;
 using UnityEngine;
 
 namespace RiseOn.UI {
     public abstract class Panel<TResult> : UIElement, IPanel, IDisposable {
+        [SerializeField, PanelMember, SectionGroup("Panel")]
+        protected internal CanvasGroup backdrop;
+
+        [SerializeField, PanelMember, SectionGroup("Panel")]
+        protected internal RectTransform content;
+
+        CanvasGroup IPanel.Backdrop => backdrop != null ? backdrop : ((IUIElement)this).Group;
+        RectTransform IPanel.Content => content != null ? content : RectTF;
+
         private UIRoot owner;
         private CancellationTokenSource openCts;
         private bool isOpen;
         private bool isDisposed;
         private bool closingLifecycle;
+        internal bool CanAcquireCover => !isDisposed && owner != null && !owner.IsStopped;
 
         public virtual TResult DismissResult => default;
         internal UISession<TResult> Session { get; private set; }
@@ -20,6 +31,7 @@ namespace RiseOn.UI {
         protected CancellationToken OpenToken => openCts?.Token ?? new CancellationToken(true);
 
         UISession IPanel.OpenSession => Session;
+        UISession IPanel.Open(bool instant) => Open(instant);
 
         void IPanel.Attach(UIRoot root) {
             owner = root;
@@ -64,6 +76,7 @@ namespace RiseOn.UI {
                 owner.Open(this);
                 previous?.TrySetHidden(false);
                 if (IsCurrent(session, true)) OnOpen();
+                if (owner != null) owner.RefreshWidgets(instant);
                 if (IsCurrent(session, true)) TransitionSession(session, true, instant || owner.InstantTransitions);
                 if (owner != null) owner.RecomputeCovering();
             } catch (Exception ex) {
@@ -107,10 +120,8 @@ namespace RiseOn.UI {
                 try {
                     if (owner != null) owner.RemoveOpen(this);
                 } catch (Exception ex) { errors.Add(ex); }
-                try { tokenSource.Cancel(); }
-                catch (Exception ex) { errors.Add(ex); }
-                try { OnClose(); }
-                catch (Exception ex) { errors.Add(ex); }
+                try { tokenSource.Cancel(); } catch (Exception ex) { errors.Add(ex); }
+                try { OnClose(); } catch (Exception ex) { errors.Add(ex); }
             } finally {
                 openCts = null;
                 closingLifecycle = false;
@@ -118,6 +129,9 @@ namespace RiseOn.UI {
             }
             session.TrySetShown(false);
             session.CompleteResult();
+            try {
+                if (!disposing && owner != null) owner.RefreshWidgets(instant);
+            } catch (Exception ex) { errors.Add(ex); }
             try {
                 if (!disposing && IsCurrent(session, false)) TransitionSession(session, false, instant || (owner != null && owner.InstantTransitions));
                 else session.TrySetHidden(false);
@@ -133,7 +147,7 @@ namespace RiseOn.UI {
         }
 
         /// <summary>
-        /// Immediately destroys this instance and completes interrupted session milestones with false.<br/>
+        /// Immediately disposes this instance, schedules its destruction, and completes interrupted session milestones with false.<br/>
         /// The caller of UISdk.CreateAsync owns disposal; repeated calls are harmless, including after root destruction.
         /// </summary>
         public virtual void Dispose() {
@@ -145,21 +159,17 @@ namespace RiseOn.UI {
                 ReserveDismissResult(Session, ref errors);
             } finally {
                 try {
-                    try { CloseCore(instant: true, disposing: true); }
-                    catch (Exception ex) { errors.Add(ex); }
+                    try { CloseCore(instant: true, disposing: true); } catch (Exception ex) { errors.Add(ex); }
                 } finally {
-                    try { CancelTransition(); }
-                    catch (Exception ex) { errors.Add(ex); }
+                    try { CancelTransition(); } catch (Exception ex) { errors.Add(ex); }
                     try {
                         Session?.CompleteResult();
-                    } catch (Exception ex) { errors.Add(ex); }
-                    finally {
+                    } catch (Exception ex) { errors.Add(ex); } finally {
                         Session?.TrySetShown(false);
                         Session?.TrySetHidden(false);
                         try {
                             if (owner != null) owner.Remove(this);
-                        } catch (Exception ex) { errors.Add(ex); }
-                        finally {
+                        } catch (Exception ex) { errors.Add(ex); } finally {
                             if (this != null) Destroy(gameObject);
                         }
                     }
@@ -169,8 +179,7 @@ namespace RiseOn.UI {
         }
 
         protected override void OnDestroy() {
-            try { Dispose(); }
-            finally { base.OnDestroy(); }
+            try { Dispose(); } finally { base.OnDestroy(); }
         }
 
         private bool IsCurrent(UISession<TResult> session, bool opened) {
@@ -184,13 +193,10 @@ namespace RiseOn.UI {
             openCts = null;
             isOpen = false;
             if (owner != null) owner.RemoveOpen(this);
-            try { tokenSource.Cancel(); }
-            catch (Exception ex) { errors.Add(ex); }
-            finally { tokenSource.Dispose(); }
+            try { tokenSource.Cancel(); } catch (Exception ex) { errors.Add(ex); } finally { tokenSource.Dispose(); }
             // Cancellation callbacks can reopen this instance. Never hide their new session.
             if (IsCurrent(session, false)) {
-                try { ForceHidden(); }
-                catch (Exception ex) { errors.Add(ex); }
+                try { ForceHidden(); } catch (Exception ex) { errors.Add(ex); }
                 try {
                     if (IsCurrent(session, false) && owner != null) owner.RemoveCoverTargets(this);
                 } catch (Exception ex) { errors.Add(ex); }
@@ -205,8 +211,7 @@ namespace RiseOn.UI {
 
         private void ReserveDismissResult(UISession<TResult> session, ref UIErrors errors) {
             if (session is null || session.HasResult) return;
-            try { session.ReserveResult(DismissResult); }
-            catch (Exception ex) {
+            try { session.ReserveResult(DismissResult); } catch (Exception ex) {
                 session.ReserveException(ex);
                 errors.Add(ex);
             }
@@ -225,8 +230,7 @@ namespace RiseOn.UI {
                 if (show) session.TrySetShown(IsCurrent(session, true));
             } catch (Exception ex) { errors.Add(ex); }
             if (!show) {
-                try { CompleteHidden(session); }
-                catch (Exception ex) { errors.Add(ex); }
+                try { CompleteHidden(this, session); } catch (Exception ex) { errors.Add(ex); }
             }
             errors.ThrowIfAny();
 
@@ -242,19 +246,18 @@ namespace RiseOn.UI {
                 } finally {
                     if (show) session.TrySetShown(complete);
                     else {
-                        try { panel.CompleteHidden(session); }
-                        catch (Exception ex) { errors.Add(ex); }
+                        try { CompleteHidden(panel, session); } catch (Exception ex) { errors.Add(ex); }
                     }
                 }
                 errors.ThrowIfAny();
             }
-        }
 
-        private void CompleteHidden(UISession<TResult> session) {
-            var hidden = IsCurrent(session, false) && ((IUIElement)this).State is UIElementState.Hidden;
-            try {
-                if (hidden && owner != null) owner.ReleaseCover(this);
-            } finally { session.TrySetHidden(hidden); }
+            static void CompleteHidden(Panel<TResult> @this, UISession<TResult> session) {
+                var hidden = @this.IsCurrent(session, false) && ((IUIElement)@this).State is UIElementState.Hidden;
+                try {
+                    if (hidden && @this.owner != null) @this.owner.ReleaseCover(@this);
+                } finally { session.TrySetHidden(hidden); }
+            }
         }
     }
 }

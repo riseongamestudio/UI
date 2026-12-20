@@ -1,0 +1,26 @@
+{
+  "name": "RiseOn.UI.Scene.Editor",
+  "rootNamespace": "RiseOn.UI.Scene.Editor",
+  "references": [
+    "RiseOn.UI.Editor",
+    "RiseOn.Scene.Core",
+    "RiseOn.Scene.Editor",
+    "RiseOn.UI",
+    "RiseOn.Serialization",
+    "RiseOn.Core.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4_1",
+    "UI_SUPPORT_SCENE"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.riseon.scene",
+      "expression": "[4.0.0,5.0.0)",
+      "define": "UI_SUPPORT_SCENE"
+    }
+  ]
+}

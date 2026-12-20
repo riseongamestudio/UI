@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../UIAnalyzer.cs" Link="UIAnalyzer.cs" />
+    <Compile Include="../UIOwnershipCodeFix.cs" Link="UIOwnershipCodeFix.cs" />
+    <Compile Include="../RiseOnUIGenerator.cs" Link="RiseOnUIGenerator.cs" />
+    <Compile Include="../../Editor/UIGroupNames.cs" Link="UIGroupNames.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.3.0" />
+  </ItemGroup>
+</Project>

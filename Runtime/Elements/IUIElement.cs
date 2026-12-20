@@ -1,8 +1,10 @@
 ﻿using Cysharp.Threading.Tasks;
 using UnityEngine;
+using RiseOn.Transition;
 
 namespace RiseOn.UI {
     public interface IUIElement {
+        [TransitionMember]
         RectTransform RectTF { get; }
 
         /// <summary>
@@ -11,6 +13,7 @@ namespace RiseOn.UI {
         /// The package activates and deactivates the element's own GameObject, so outside code must not call <see cref="GameObject.SetActive"/> on it.
         /// </summary>
         protected internal UIElementState State { get; }
+        [TransitionMember]
         CanvasGroup Group { get; }
 
         protected internal UniTask<bool> ShowAsync();

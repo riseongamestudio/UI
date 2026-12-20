@@ -1,0 +1,158 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d94fbfe4d7b54546898be3abdfc1e0eb, type: 3}
+  m_Name: UI Page Cover
+  m_EditorClassIdentifier: RiseOn.Transition::RiseOn.Transition.TransitionPriorityList
+  targetType:
+    localName: IPanel
+    namespaceName: RiseOn.UI
+    assemblyName: RiseOn.UI
+  priority:
+    items:
+    - source: 1
+      asset: {fileID: 0}
+      targetType:
+        localName: IPanel
+        namespaceName: RiseOn.UI
+        assemblyName: RiseOn.UI
+      transition:
+        rid: 7505462259344998419
+  references:
+    version: 2
+    RefIds:
+    - rid: 7505462259344998419
+      type: {class: 'TransitionUnboundTarget`1[[RiseOn.UI.IPanel, RiseOn.UI]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        link: {fileID: 0}
+        nodes:
+          items:
+          - value:
+              rid: 7505462259344998420
+          - value:
+              rid: 7505462259344998421
+    - rid: 7505462259344998420
+      type: {class: 'TransitionBranch`2[[RiseOn.UI.IPanel, RiseOn.UI],[UnityEngine.CanvasGroup, UnityEngine.UIModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        path: Group
+        nodes:
+          items:
+          - value:
+              rid: 7505462259344998422
+    - rid: 7505462259344998421
+      type: {class: 'TransitionBranch`2[[RiseOn.UI.IPanel, RiseOn.UI],[UnityEngine.RectTransform, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        path: RectTF
+        nodes:
+          items:
+          - value:
+              rid: 7505462259344998423
+    - rid: 7505462259344998422
+      type: {class: 'TransitionProperty`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        member: alpha
+        modifier:
+          rid: 7505462259344998424
+    - rid: 7505462259344998423
+      type: {class: 'TransitionProperty`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector2, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        member: anchoredPosition
+        modifier:
+          rid: 7505462259344998425
+    - rid: 7505462259344998424
+      type: {class: 'MultiplicationModifier`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        from:
+          rid: 7505462259344998426
+        range: {x: 0, y: 1}
+        ease:
+          ease: 5
+          curve:
+            serializedVersion: 2
+            m_Curve:
+            - serializedVersion: 3
+              time: 0
+              value: 0
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            - serializedVersion: 3
+              time: 1
+              value: 1
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            m_PreInfinity: 2
+            m_PostInfinity: 2
+            m_RotationOrder: 4
+    - rid: 7505462259344998425
+      type: {class: 'AdditionModifier`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector2, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        from:
+          rid: 7505462259344998427
+        range: {x: 0, y: 1}
+        ease:
+          ease: 7
+          curve:
+            serializedVersion: 2
+            m_Curve:
+            - serializedVersion: 3
+              time: 0
+              value: 0
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            - serializedVersion: 3
+              time: 1
+              value: 1
+              inSlope: 0
+              outSlope: 0
+              tangentMode: 0
+              weightedMode: 0
+              inWeight: 0
+              outWeight: 0
+            m_PreInfinity: 2
+            m_PostInfinity: 2
+            m_RotationOrder: 4
+    - rid: 7505462259344998426
+      type: {class: 'ConstantSource`1[[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        value: 0
+    - rid: 7505462259344998427
+      type: {class: 'ProductSource`2[[UnityEngine.RectTransform, UnityEngine.CoreModule],[UnityEngine.Vector2, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        sources:
+          items:
+          - value:
+              rid: 7505462259344998428
+          - value:
+              rid: 7505462259344998429
+    - rid: 7505462259344998428
+      type: {class: OffsetSource, ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        from:
+          direction: 0
+          customAngle: 180
+        distance: 1
+        units: 100
+    - rid: 7505462259344998429
+      type: {class: 'ConstantSource`1[[UnityEngine.Vector2, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
+      data:
+        value: {x: 0.3, y: 0.3}

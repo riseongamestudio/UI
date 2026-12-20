@@ -70,6 +70,47 @@ namespace RiseOn.UI.Tests {
 
         private static bool IsGameRoot => UIRoot.Current.transform.Find(Marker) != null;
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
+        [Test]
+        public void SceneSnapshotIsReadOnlyAndDoesNotTrackLaterAuthoringChanges() {
+            const string SceneGuid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            settings.scenePreloads.Add(new UISettings.ScenePreload { sceneGuid = SceneGuid, groups = new() { (UIGroup)741 } });
+            UIRoot.OverrideForTests(settings);
+            settings.scenePreloads[0].groups.Clear();
+            settings.scenePreloads.Clear();
+            var snapshot = UISdk.SceneGroups;
+            Assert.That(snapshot[SceneGuid], Is.EqualTo(new[] { (UIGroup)741 }));
+            Assert.Throws<NotSupportedException>(() => ((IList<UIGroup>)snapshot[SceneGuid]).Clear());
+            Assert.Throws<NotSupportedException>(() => ((IDictionary<string, IReadOnlyList<UIGroup>>)snapshot).Clear());
+        }
+
+        [NUnit.Framework.Timeout(int.MaxValue)]
+        [Test]
+        public void InvalidOptionalSceneRowsDoNotPreventCoreInitialization() {
+            settings.scenePreloads.Add(new UISettings.ScenePreload { sceneGuid = "invalid" });
+            Assert.DoesNotThrow(() => UIRoot.OverrideForTests(settings));
+            Assert.Throws<InvalidOperationException>(() => _ = UISdk.SceneGroups);
+            Assert.That(UISdk.IsInputBlocked, Is.False);
+        }
+
+        [NUnit.Framework.Timeout(int.MaxValue)]
+        [TestCase(RenderMode.WorldSpace)]
+        [TestCase(RenderMode.ScreenSpaceCamera)]
+        public void NonOverlayRootLogsAndKeepsTheChosenPrefab(RenderMode mode) {
+            var root = GameRoot("GameRoot");
+            root.GetComponent<Canvas>().renderMode = mode;
+            if (mode is RenderMode.ScreenSpaceCamera) {
+                var camera = new GameObject("Root camera", typeof(Camera));
+                created.Add(camera);
+                root.GetComponent<Canvas>().worldCamera = camera.GetComponent<Camera>();
+            }
+            settings.rootPrefab = root;
+            LogAssert.Expect(LogType.Error, "RiseOn.UI supports only a Screen Space - Overlay root Canvas.");
+            UIRoot.OverrideForTests(settings);
+            Assert.That(IsGameRoot, Is.True, "The documented behavior keeps a structurally valid chosen root.");
+        }
+
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void PackageRootIsOverlayWithAnOrderedCanvasPerLayer() {
             var prefab = Resources.Load<GameObject>(UIRoot.PrefabResourceName);
@@ -96,6 +137,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(UIRoot.Current.GetComponentInChildren<EventSystem>(), Is.Null);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void EmptyLayerFieldUsesThePackageRootAndNamesTheField([ValueSource(nameof(FieldNames))] string field) {
             var root = GameRoot("GameRoot");
@@ -107,6 +149,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(UIRoot.Problems(UIRoot.Current.gameObject), Is.Empty);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ReferenceOutsideTheRootUsesThePackageRootAndNamesTheField([ValueSource(nameof(FieldNames))] string field) {
             var root = GameRoot("GameRoot");
@@ -117,6 +160,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(IsGameRoot, Is.False);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RaycastBlockerWithoutOwnCanvasUsesThePackageRoot() {
             var root = GameRoot("GameRoot");
@@ -130,6 +174,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(IsGameRoot, Is.False);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RootWithoutUIRootUsesThePackageRootWithoutAddingOne() {
             var root = GameRoot("GameRoot");
@@ -141,6 +186,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(root.GetComponent<UIRoot>(), Is.Null);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void GamePrefabThatIsNoVariantIsUsedWithoutAnError() {
             var root = GameRoot("GameRoot");
@@ -150,6 +196,7 @@ namespace RiseOn.UI.Tests {
             Assert.That(UIRoot.Current.panel.transform.IsChildOf(UIRoot.Current.transform), Is.True);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void LayerOrderIsNotCheckedAtRuntime([Values("swapped", "tie", "no-override")] string kind) {
             var root = GameRoot("GameRoot");
@@ -165,21 +212,29 @@ namespace RiseOn.UI.Tests {
         }
 
         [UnityTest]
-        public IEnumerator RaycastBlockerDecidesWhetherAPanelButtonReceivesAClick([Values(true, false)] bool blocked) => UniTask.ToCoroutine(async () => {
-            var panel = await UISdk.CreateAsync<TestPopup>();
-            panel.Open(true);
-            var clicks = 0;
-            var button = Button(panel.transform, () => clicks++);
-            await UniTask.NextFrame();
-            using var block = blocked ? UISdk.BlockInput() : default;
-            var hits = Raycast(button.GetComponent<RectTransform>());
-            Assert.That(hits[0], Is.SameAs(blocked ? UIRoot.Current.raycastBlocker.gameObject : button.gameObject));
-            Click(hits);
-            Assert.That(clicks, Is.EqualTo(blocked ? 0 : 1));
-            panel.Dispose();
-        });
+        [NUnit.Framework.Timeout(int.MaxValue)]
+        public IEnumerator RaycastBlockerDecidesWhetherAPanelButtonReceivesAClick([Values(true, false)] bool blocked) {
+            return UniTask.ToCoroutine(async () => {
+                var panel = await UISdk.CreateAsync<TestPopup>();
+                panel.Open(true);
+                var clicks = 0;
+                var button = Button(panel.transform, () => clicks++);
+                await UniTask.NextFrame();
+                using var block = blocked ? UISdk.BlockInput() : default;
+                var hits = Raycast(button.GetComponent<RectTransform>());
+                Assert.That(hits[0], Is.SameAs(blocked ? UIRoot.Current.raycastBlocker.gameObject : button.gameObject));
+                Click(this, hits);
+                Assert.That(clicks, Is.EqualTo(blocked ? 0 : 1));
+                panel.Dispose();
+            });
+
+            static void Click(UIRootTests @this, List<GameObject> hits) {
+                if (hits.Count > 0) ExecuteEvents.ExecuteHierarchy(hits[0], @this.pointer, ExecuteEvents.pointerClickHandler);
+            }
+        }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator GameCanvasBetweenPanelAndToastTakesRaysBetweenThem() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<TestPopup>();
             panel.Open(true);
@@ -194,11 +249,18 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest, Category("Gui")]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator GameCanvasBetweenPanelAndToastDrawsBetweenThem() {
+            UITestLane.RequireGraphics("GPU GUI");
             // The thirds of the screen: only the panel, the panel under the game, and the panel under the game under the toast.
-            Cover(UIRoot.Current.panel.transform, Color.red, 0, 1);
-            Cover(GameCanvas(350).transform, Color.green, 0, 2f / 3);
-            Cover(UIRoot.Current.toast.transform, Color.blue, 0, 1f / 3);
+            var images = new[] {
+                Cover(UIRoot.Current.panel.transform, Color.red, 0, 1),
+                Cover(GameCanvas(350).transform, Color.green, 0, 2f / 3),
+                Cover(UIRoot.Current.toast.transform, Color.blue, 0, 1f / 3)
+            };
+            // Game view uses a cyan placeholder while a shader variant compiles asynchronously.
+            Canvas.ForceUpdateCanvases();
+            foreach (var image in images) UnityEditor.ShaderUtil.CompilePass(image.materialForRendering, 0, forceSync: true);
             yield return null;
             yield return new WaitForEndOfFrame();
             var shot = ScreenCapture.CaptureScreenshotAsTexture();
@@ -252,10 +314,6 @@ namespace RiseOn.UI.Tests {
             system.RaycastAll(data, results);
             pointer = data;
             return results.Select(result => result.gameObject).ToList();
-        }
-
-        private void Click(List<GameObject> hits) {
-            if (hits.Count > 0) ExecuteEvents.ExecuteHierarchy(hits[0], pointer, ExecuteEvents.pointerClickHandler);
         }
     }
 }

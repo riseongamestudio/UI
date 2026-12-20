@@ -1,0 +1,39 @@
+{
+  "name": "RiseOn.UI.Scene.Editor.Tests",
+  "rootNamespace": "RiseOn.UI.Scene.Editor.Tests",
+  "references": [
+    "RiseOn.UI",
+    "RiseOn.UI.Tests",
+    "RiseOn.UI.Editor",
+    "RiseOn.UI.Scene.Tests",
+    "RiseOn.Scene",
+    "RiseOn.Scene.Core",
+    "RiseOn.Bootstrap.Testing.Editor",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "RiseOn.UI.Scene.Editor",
+    "RiseOn.Serialization",
+    "RiseOn.Core.Editor",
+    "UniTask"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4_1",
+    "UNITY_INCLUDE_TESTS",
+    "UI_SUPPORT_SCENE"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.riseon.scene",
+      "expression": "[4.0.0,5.0.0)",
+      "define": "UI_SUPPORT_SCENE"
+    }
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false
+}

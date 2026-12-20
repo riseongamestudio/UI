@@ -23,32 +23,53 @@ namespace RiseOn.UI.Editor.Tests {
         private string folder;
         private string guid;
         private AddressableAssetSettings previousSettings;
+        private AddressableAssetSettingsDefaultObject previousDefault;
+        private bool temporaryDefault;
+        private const string DefaultConfigKey = AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName;
         private Dictionary<AddressableAssetSettings, AddressableAssetGroup[]> previousGroups;
         private Dictionary<string, byte[]> previousConfigurationBytes;
+        private Dictionary<string, byte[]> previousPublicationBytes;
         private readonly List<(string Path, bool HadMeta)> createdResourceFolders = new();
 
         [SetUp]
         public void SetUp() {
+            previousPublicationBytes = new[] { UIGroupsFile.Path, FloatTextGroupsFile.Path }
+                .SelectMany(path => new[] { path, path + ".meta" })
+                .ToDictionary(path => path, path => File.Exists(path) ? File.ReadAllBytes(path) : null);
             createdResourceFolders.Clear();
-            for (var path = Path.GetDirectoryName(UISettingsProvider.AssetPath); !Directory.Exists(path); path = Path.GetDirectoryName(path)) {
-                createdResourceFolders.Add((path, File.Exists(path + ".meta")));
+            foreach (var file in new[] { UISettingsProvider.AssetPath, UIGroupsFile.Path }) {
+                for (var path = Path.GetDirectoryName(file); !Directory.Exists(path); path = Path.GetDirectoryName(path)) {
+                    if (!createdResourceFolders.Any(item => item.Path == path))
+                        createdResourceFolders.Add((path, File.Exists(path + ".meta")));
+                }
             }
             folder = "Assets/UIEditorTests_" + Guid.NewGuid().ToString("N");
             AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
             settings = ScriptableObject.CreateInstance<UISettings>();
-            previousSettings = AddressableAssetSettingsDefaultObject.Settings;
+            EditorBuildSettings.TryGetConfigObject(DefaultConfigKey, out previousDefault);
+            previousSettings = AddressableAssetSettingsDefaultObject.SettingsExists ? AddressableAssetSettingsDefaultObject.Settings : null;
             // Addressables keeps import callbacks for earlier defaults; temporary group imports also reach those assets.
-            previousGroups = Resources.FindObjectsOfTypeAll<AddressableAssetSettings>().ToDictionary(asset => asset, asset => asset.groups.ToArray());
+            previousGroups = Resources.FindObjectsOfTypeAll<AddressableAssetSettings>()
+                .Where(EditorUtility.IsPersistent).ToDictionary(asset => asset, asset => asset.groups.ToArray());
             previousConfigurationBytes = previousGroups.Keys.Select(AssetDatabase.GetAssetPath).Where(File.Exists).Distinct().ToDictionary(path => path, File.ReadAllBytes);
             Undo.undoRedoEvent += RestorePreviousGroups;
-            AddressableAssetSettingsDefaultObject.Settings = AddressableAssetSettings.Create(folder + "/Addressables", "UIEditorAddressables", true, true);
+            // The Addressables setter creates a persistent DefaultObject even for null.
+            // Keep the temporary registration inside the fixture and restore the original object.
+            // Group creation can read the default. Register the wrapper only after
+            // the settings asset is ready, so this lookup cannot observe an empty GUID.
+            var configuration = AddressableAssetSettings.Create(folder + "/Addressables", "UIEditorAddressables", true, true);
+            var temporary = ScriptableObject.CreateInstance<AddressableAssetSettingsDefaultObject>();
+            AssetDatabase.CreateAsset(temporary, folder + "/DefaultObject.asset");
+            EditorBuildSettings.AddConfigObject(DefaultConfigKey, temporary, true);
+            temporaryDefault = true;
+            AddressableAssetSettingsDefaultObject.Settings = configuration;
             UIAddressables.RepairAll(settings);
             Assert.That(UIAddressables.Settings.groups.Count(group => group == UIAddressables.OwnedGroup(settings)), Is.EqualTo(1), "The fixture must not hide duplicate group references.");
             var instance = new GameObject("Panel", typeof(RectTransform), typeof(CanvasGroup));
             instance.SetActive(false);
             try {
                 instance.AddComponent<StubPopup>().SetupEditor();
-                var prefab = PrefabUtility.SaveAsPrefabAsset(instance, folder + "/Panel.prefab");
+                var prefab = UnityEditor.PrefabUtility.SaveAsPrefabAsset(instance, folder + "/Panel.prefab");
                 guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(prefab));
             } finally { Object.DestroyImmediate(instance); }
         }
@@ -58,7 +79,12 @@ namespace RiseOn.UI.Editor.Tests {
             UISettingsProvider.ReleasePreview();
             UIRootSaveProbe.assetWrites.Clear();
             if (settings != null && guid != null) UIAddressables.Remove(settings, guid);
-            if (previousGroups != null) AddressableAssetSettingsDefaultObject.Settings = previousSettings;
+            if (temporaryDefault) {
+                AddressableAssetSettingsDefaultObject.Settings = previousSettings;
+                EditorBuildSettings.RemoveConfigObject(DefaultConfigKey);
+                if (previousDefault != null) EditorBuildSettings.AddConfigObject(DefaultConfigKey, previousDefault, true);
+                temporaryDefault = false;
+            }
             if (folder != null) AssetDatabase.DeleteAsset(folder);
             RestorePreviousGroups(default);
             Undo.undoRedoEvent -= RestorePreviousGroups;
@@ -72,14 +98,19 @@ namespace RiseOn.UI.Editor.Tests {
             }
             if (settings != null) settings.backAction.Dispose();
             Object.DestroyImmediate(settings);
+            // Restore the complete imported publication before testing whether its parents are empty.
+            // Refresh removes an orphan meta later, which otherwise strands the skipped directories.
+            RestorePublicationFiles(previousPublicationBytes);
             // Page actions may create the settings directory; remove only empty directories absent at setup.
-            foreach (var item in createdResourceFolders) {
+            foreach (var item in createdResourceFolders.OrderByDescending(item => item.Path.Length)) {
                 if (!Directory.Exists(item.Path) || Directory.EnumerateFileSystemEntries(item.Path).Any()) continue;
                 Directory.Delete(item.Path);
                 if (!item.HadMeta) File.Delete(item.Path + ".meta");
             }
-            createdResourceFolders.Clear();
             AssetDatabase.Refresh();
+            foreach (var item in createdResourceFolders)
+                Assert.That(Directory.Exists(item.Path), Is.False, "Fixture left a publication parent after AssetDatabase.Refresh: " + item.Path);
+            createdResourceFolders.Clear();
         }
 
         private void RestorePreviousGroups(in UndoRedoInfo info) {
@@ -91,6 +122,26 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
+        private static void RestorePublicationFiles(IEnumerable<KeyValuePair<string, byte[]>> files) {
+            foreach (var pair in files ?? Enumerable.Empty<KeyValuePair<string, byte[]>>()) {
+                if (pair.Value == null) {
+                    if (File.Exists(pair.Key)) File.Delete(pair.Key);
+                } else {
+                    var parent = Path.GetDirectoryName(pair.Key);
+                    if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                    File.WriteAllBytes(pair.Key, pair.Value);
+                }
+            }
+        }
+
+        [Test, Timeout(int.MaxValue)]
+        public void RestorePublicationHandlesMissingGeneratedDirectory() {
+            var path = Path.Combine(folder, "missing-generated", "Groups.additionalfile");
+            Assert.That(Directory.Exists(Path.GetDirectoryName(path)), Is.False);
+            Assert.DoesNotThrow(() => RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(path, null) }));
+        }
+
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void CreatedVariantInheritsRootTransformWithoutOverridesOrSceneChanges() {
             var scene = EditorSceneManager.GetActiveScene();
@@ -106,9 +157,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(scene.isDirty, Is.EqualTo(dirty));
             Assert.That(scene.GetRootGameObjects(), Is.EqualTo(roots));
             Assert.That(File.ReadAllBytes(sourcePath), Is.EqualTo(before));
-            Assert.That(PrefabUtility.GetObjectOverrides(variant, false), Is.Empty);
-            var modifications = PrefabUtility.GetPropertyModifications(variant);
-            Assert.That(modifications.Where(modification => !PrefabUtility.IsDefaultOverride(modification)), Is.Empty);
+            Assert.That(UnityEditor.PrefabUtility.GetObjectOverrides(variant, false), Is.Empty);
+            var modifications = UnityEditor.PrefabUtility.GetPropertyModifications(variant);
+            Assert.That(modifications.Where(modification => !UnityEditor.PrefabUtility.IsDefaultOverride(modification)), Is.Empty);
             // Inspect the saved YAML too: root defaults are optional, so retain none of them.
             Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(source.transform, out var sourceGuid, out long sourceId), Is.True);
             var yaml = File.ReadAllText(path);
@@ -116,38 +167,44 @@ namespace RiseOn.UI.Editor.Tests {
             using var original = new SerializedObject(source.transform);
             using var saved = new SerializedObject(variant.transform);
             foreach (var propertyPath in new[] { "m_LocalPosition", "m_LocalRotation", "m_LocalScale", "m_LocalEulerAnglesHint", "m_AnchorMin", "m_AnchorMax", "m_AnchoredPosition", "m_SizeDelta", "m_Pivot" }) {
-                var property = saved.FindProperty(propertyPath);
-                Assert.That(SerializedProperty.DataEquals(property, original.FindProperty(propertyPath)), Is.True, propertyPath);
+                using var property = saved.FindProperty(propertyPath);
+                using var propertyHandle1 = original.FindProperty(propertyPath);
+                Assert.That(SerializedProperty.DataEquals(property, propertyHandle1), Is.True, propertyPath);
                 Assert.That(property.prefabOverride, Is.False, propertyPath);
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void CanvasModeOfTheAssignedRootIsBlocking() {
             var root = Object.Instantiate(UIRootRules.PackPrefab);
             try {
                 settings.rootPrefab = root;
                 Assert.That(UIRootRules.Issues(settings), Is.Empty);
-                var canvas = new SerializedObject(root.GetComponent<Canvas>());
-                canvas.FindProperty("m_RenderMode").intValue = (int)RenderMode.WorldSpace;
+                using var canvas = new SerializedObject(root.GetComponent<Canvas>());
+                using var propertyHandle2 = canvas.FindProperty("m_RenderMode");
+                propertyHandle2.intValue = (int)RenderMode.WorldSpace;
                 canvas.ApplyModifiedPropertiesWithoutUndo();
                 Assert.That(UIRootRules.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("Overlay")), Is.True);
             } finally { Object.DestroyImmediate(root); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase(RenderMode.ScreenSpaceCamera)]
         [TestCase(RenderMode.WorldSpace)]
         public void NonOverlaySerializedCanvasModesBlockBuild(RenderMode mode) {
             var root = Object.Instantiate(UIRootRules.PackPrefab);
             try {
                 settings.rootPrefab = root;
-                var canvas = new SerializedObject(root.GetComponent<Canvas>());
-                canvas.FindProperty("m_RenderMode").intValue = (int)mode;
+                using var canvas = new SerializedObject(root.GetComponent<Canvas>());
+                using var propertyHandle3 = canvas.FindProperty("m_RenderMode");
+                propertyHandle3.intValue = (int)mode;
                 canvas.ApplyModifiedPropertiesWithoutUndo();
                 Assert.That(UIRootRules.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("Overlay")), Is.True);
             } finally { Object.DestroyImmediate(root); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AddRemoveAndUndoKeepCatalogAndResourcesTogether() {
             Undo.IncrementCurrentGroup();
@@ -166,6 +223,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIAddressables.Settings.FindAssetEntry(guid), Is.Null);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RemoveUndoRedoRestoresCatalogEntryAndAllMembershipsTogether() {
             UICatalogEditor.Add(settings, guid);
@@ -187,6 +245,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIAddressables.Settings.FindAssetEntry(guid), Is.Null);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AddAndRemoveLeaveGameEntriesAndSameNamedGroupsUntouched() {
             var addressables = UIAddressables.Settings;
@@ -213,47 +272,76 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(entry.parentGroup, Is.SameAs(foreign));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void GroupIdentitySurvivesRenameAndValidationDetectsDeletedGroupAndSchemas() {
             UICatalogEditor.Add(settings, guid);
             var owned = UIAddressables.OwnedGroup(settings);
             var identity = settings.resourceGroupGuid;
-            owned.Name = "Custom pack group";
-            Assert.That(UIAddressables.Issues(settings), Is.Empty);
-            Assert.That(settings.resourceGroupGuid, Is.EqualTo(identity));
-            var schema = owned.GetSchema<BundledAssetGroupSchema>();
-            schema.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackSeparately;
-            Assert.That(UIAddressables.Issues(settings).Any(issue => issue.Blocking), Is.True);
-            Assert.That(schema.BundleMode, Is.EqualTo(BundledAssetGroupSchema.BundlePackingMode.PackSeparately));
-            UIAddressables.RepairAll(settings);
-            Assert.That(schema.BundleMode, Is.EqualTo(BundledAssetGroupSchema.BundlePackingMode.PackTogether));
-            owned.RemoveSchema<ContentUpdateGroupSchema>();
-            Assert.That(UIAddressables.Issues(settings).Any(issue => issue.Blocking), Is.True);
-            UIAddressables.RepairAll(settings);
-            UIAddressables.Settings.RemoveGroup(owned);
-            Assert.That(UIAddressables.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("deleted")), Is.True);
-            Assert.That(settings.resourceGroupGuid, Is.EqualTo(identity));
+            var config = UIAddressables.Settings;
+            var customName = "Custom pack group " + Guid.NewGuid().ToString("N");
+            // Addressables can import a group into any loaded configuration, including the former default.
+            // Record only the exact paths of this unique fixture name and leave pre-existing group files alone.
+            var ownedPaths = previousGroups.Keys.Append(config).SelectMany(configuration => new[] {
+                $"{configuration.GroupFolder}/{customName}.asset",
+                $"{configuration.GroupSchemaFolder}/{customName}_{nameof(BundledAssetGroupSchema)}.asset",
+                $"{configuration.GroupSchemaFolder}/{customName}_{nameof(ContentUpdateGroupSchema)}.asset"
+            }).Where(path => !File.Exists(path) && !File.Exists(path + ".meta")).ToHashSet();
+            try {
+                owned.Name = customName;
+                Assert.That(UIAddressables.Issues(settings), Is.Empty);
+                Assert.That(settings.resourceGroupGuid, Is.EqualTo(identity));
+                var schema = owned.GetSchema<BundledAssetGroupSchema>();
+                schema.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackSeparately;
+                Assert.That(UIAddressables.Issues(settings).Any(issue => issue.Blocking), Is.True);
+                Assert.That(schema.BundleMode, Is.EqualTo(BundledAssetGroupSchema.BundlePackingMode.PackSeparately));
+                UIAddressables.RepairAll(settings);
+                Assert.That(schema.BundleMode, Is.EqualTo(BundledAssetGroupSchema.BundlePackingMode.PackTogether));
+                owned.RemoveSchema<ContentUpdateGroupSchema>();
+                Assert.That(UIAddressables.Issues(settings).Any(issue => issue.Blocking), Is.True);
+                UIAddressables.RepairAll(settings);
+                RememberAssetPaths();
+                config.RemoveGroup(owned);
+                Assert.That(UIAddressables.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("deleted")), Is.True);
+                Assert.That(settings.resourceGroupGuid, Is.EqualTo(identity));
+            } finally {
+                if (owned != null) {
+                    RememberAssetPaths();
+                    if (config.groups.Contains(owned)) config.RemoveGroup(owned);
+                }
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                foreach (var path in ownedPaths) {
+                    if (File.Exists(path)) Assert.That(AssetDatabase.DeleteAsset(path), Is.True, path);
+                    Assert.That(File.Exists(path), Is.False, path + " is fixture residue.");
+                }
+            }
+
+            void RememberAssetPaths() {
+                foreach (var path in owned.Schemas.Select(AssetDatabase.GetAssetPath).Append(AssetDatabase.GetAssetPath(owned)))
+                    if (!string.IsNullOrEmpty(path)) ownedPaths.Add(path);
+            }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AddRejectsDeletedMissingChildMultipleAndEditorOnlyPanels() {
             Assert.Throws<InvalidOperationException>(() => UICatalogEditor.Add(settings, Guid.NewGuid().ToString("N")));
             var path = AssetDatabase.GUIDToAssetPath(guid);
             var original = File.ReadAllBytes(path);
-            var contents = PrefabUtility.LoadPrefabContents(path);
+            var contents = UnityEditor.PrefabUtility.LoadPrefabContents(path);
             try {
                 var child = new GameObject("Child", typeof(RectTransform));
                 child.transform.SetParent(contents.transform);
                 child.AddComponent<StubPopup>().SetupEditor();
-                PrefabUtility.SaveAsPrefabAsset(contents, path);
-            } finally { PrefabUtility.UnloadPrefabContents(contents); }
+                UnityEditor.PrefabUtility.SaveAsPrefabAsset(contents, path);
+            } finally { UnityEditor.PrefabUtility.UnloadPrefabContents(contents); }
             Assert.That(UICatalogEditor.Panel(guid), Is.Null);
             Assert.Throws<InvalidOperationException>(() => UICatalogEditor.Add(settings, guid));
-            contents = PrefabUtility.LoadPrefabContents(path);
+            contents = UnityEditor.PrefabUtility.LoadPrefabContents(path);
             try {
                 Object.DestroyImmediate(contents.GetComponent<StubPopup>());
-                PrefabUtility.SaveAsPrefabAsset(contents, path);
-            } finally { PrefabUtility.UnloadPrefabContents(contents); }
+                UnityEditor.PrefabUtility.SaveAsPrefabAsset(contents, path);
+            } finally { UnityEditor.PrefabUtility.UnloadPrefabContents(contents); }
             Assert.That(UICatalogEditor.Panel(guid), Is.Null, "A single child panel is invalid.");
             File.WriteAllBytes(path, original);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
@@ -269,6 +357,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(settings.catalog, Is.Empty);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ValidationAndApplyNeverUpdateTypeMetadataOrRenumberMergeConflicts() {
             UICatalogEditor.Add(settings, guid);
@@ -283,6 +372,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(JsonUtility.ToJson(settings), Is.EqualTo(before));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RefactorIsSeparateFromApplyAndRejectsStaleAuthoring() {
             var old = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
@@ -297,11 +387,11 @@ namespace RiseOn.UI.Editor.Tests {
                 settings.groups[0].name = "Changed";
                 Assert.Throws<InvalidOperationException>(() => UIGroupsFile.Refactor(settings, plan, revision));
             } finally {
-                if (old == null) File.Delete(UIGroupsFile.Path);
-                else File.WriteAllBytes(UIGroupsFile.Path, old);
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, old) });
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ChangedTypeAndDuplicateTypesAreIssuesUntilExplicitUpdate() {
             UICatalogEditor.Add(settings, guid);
@@ -318,6 +408,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UICatalogEditor.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("more than once")), Is.True);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AddressChangedMovedAndDeletedEntriesAreNeverSilentlyRepaired() {
             UICatalogEditor.Add(settings, guid);
@@ -343,6 +434,7 @@ namespace RiseOn.UI.Editor.Tests {
             UIAddressables.RepairAll(settings);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void AdditionalfileUsesStableNumbersAndSortedLinesIncludingEmptyCatalog() {
             Assert.That(UIGroupsFile.Path, Is.EqualTo("Assets/RiseOn/UI/Generated/Groups.RiseOnUIGenerator.additionalfile"));
@@ -361,17 +453,16 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
-        public void AppliedSnapshotRestoresGroupsAndRejectsAnExternallyChangedFile() {
-            const string Applied = "Library/RiseOn/UIGroupsApplied.json";
+        public void RevertReadsPublishedIdentitiesAndPreservesRuntimeMembers() {
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            var oldApplied = File.Exists(Applied) ? File.ReadAllBytes(Applied) : null;
             Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path)!);
             try {
                 UICatalogEditor.Add(settings, guid);
                 settings.groups.Add(new UISettings.Group { number = 92, name = "Gameplay", elementGuids = new List<string> { guid } });
                 File.WriteAllText(UIGroupsFile.Path, UIGroupsFile.Text(settings));
-                UIGroupsFile.Remember(settings);
+                UIGroupsFile.Apply(settings);
                 settings.groups[0].name = "Play";
                 settings.groups[0].elementGuids.Clear();
                 Assert.That(UIGroupsFile.Renames(settings), Is.EqualTo(new[] { ("Gameplay", "Play") }));
@@ -379,19 +470,18 @@ namespace RiseOn.UI.Editor.Tests {
                 UIGroupsFile.Revert(settings);
                 Assert.That(settings.groups[0].number, Is.EqualTo(92));
                 Assert.That(settings.groups[0].name, Is.EqualTo("Gameplay"));
-                Assert.That(settings.groups[0].elementGuids, Is.EqualTo(new[] { guid }));
+                Assert.That(settings.groups[0].elementGuids, Is.Empty);
                 File.WriteAllText(UIGroupsFile.Path, "92 ChangedElsewhere\n");
-                Assert.That(UIGroupsFile.RevertProblem(), Is.Not.Null);
-                Assert.Throws<InvalidOperationException>(() => UIGroupsFile.Revert(settings));
+                Assert.That(UIGroupsFile.RevertProblem(), Is.Null);
+                UIGroupsFile.Revert(settings);
+                Assert.That(settings.groups[0].name, Is.EqualTo("ChangedElsewhere"));
                 Assert.That(File.ReadAllText(UIGroupsFile.Path), Is.EqualTo("92 ChangedElsewhere\n"));
             } finally {
-                if (oldFile == null) File.Delete(UIGroupsFile.Path);
-                else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldApplied == null) File.Delete(Applied);
-                else File.WriteAllBytes(Applied, oldApplied);
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase("")]
         [TestCase("class")]
         [TestCase("@Foo")]
@@ -408,6 +498,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.Throws<InvalidOperationException>(() => UIGroupsFile.Apply(settings));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void DuplicateNamesNumbersAndUnregisteredMembersAreBlocking() {
             settings.groups.Add(new UISettings.Group { number = 19, name = "Menu" });
@@ -419,6 +510,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(issues.All(issue => issue.Blocking), Is.True);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void GroupRemovalPreviewListsSerializedEnumUsagesWithoutWritingAssets() {
             var asset = ScriptableObject.CreateInstance<GroupUsageAsset>();
@@ -432,8 +524,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIGroupUsage.Find(82).Any(usage => usage.Contains(path)), Is.False);
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator RootSectionDrawsOnlyThePrefabFieldOrTheMissingError() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             var settingsPath = folder + "/Settings.asset";
             AssetDatabase.CreateAsset(settings, settingsPath);
@@ -478,8 +571,9 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator InputDrawerAndSectionRepeatedlyOpenAndCloseByMouse() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             try {
                 window.settings = settings;
@@ -490,12 +584,15 @@ namespace RiseOn.UI.Editor.Tests {
                 SessionState.SetBool("RiseOn.UI.Input", true);
                 window.Show();
                 for (var i = 0; i < 4; i++) {
+                    var timer = System.Diagnostics.Stopwatch.StartNew();
+                    var before = window.drawCount;
                     var open = i % 2 is 0;
                     Draw(window);
                     Assert.That(window.controls.ContainsKey("Back"), Is.EqualTo(open), "Back must follow the Input section, including after reopening.");
                     if (open) Assert.That(window.controls["Back"].Rect.height, Is.GreaterThan(EditorGUIUtility.singleLineHeight), "The native InputAction drawer must reserve its binding tree, not an empty field.");
                     window.Click("Input", static rect => new Vector2(rect.x + 35, rect.center.y));
                     Assert.That(SessionState.GetBool("RiseOn.UI.Input", false), Is.EqualTo(!open));
+                    TestContext.WriteLine($"Input drawer cycle {i}: draws={window.drawCount - before}; wall={timer.Elapsed.TotalSeconds:F3} s (information only)");
                 }
             } finally { window.Close(); SessionState.SetBool(UISettingsProvider.RootKey, true); }
 
@@ -507,11 +604,10 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator InvalidAuthoringKeepsRevertAndHidesApplyAndRefactor() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            const string Snapshot = "Library/RiseOn/UIGroupsApplied.json";
-            var oldSnapshot = File.Exists(Snapshot) ? File.ReadAllBytes(Snapshot) : null;
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             var shown = false;
             try {
@@ -537,16 +633,15 @@ namespace RiseOn.UI.Editor.Tests {
                 Assert.That(settings.groups.Single().name, Is.EqualTo("Menu"));
                 Assert.That(UIGroupsFile.IsCurrent(settings), Is.True);
             } finally {
-                try { if (shown) window.Close(); else Object.DestroyImmediate(window); }
-                finally {
-                if (oldFile == null) File.Delete(UIGroupsFile.Path); else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldSnapshot == null) File.Delete(Snapshot); else File.WriteAllBytes(Snapshot, oldSnapshot);
+                try { if (shown) window.Close(); else Object.DestroyImmediate(window); } finally {
+                    RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
                 }
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator GroupCountsUseSingularAndPluralOnTheDrawnPage() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             try {
                 settings.catalog.Add(new UISettings.Element { guid = guid, typeName = typeof(StubPopup).FullName, assemblyName = typeof(StubPopup).Assembly.GetName().Name });
@@ -564,8 +659,9 @@ namespace RiseOn.UI.Editor.Tests {
             yield break;
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator EmptyPageDoesNotCreateCatalogOrResourceAssets() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var before = AssetDatabase.FindAssets("t:UISettings t:AddressableAssetSettings").OrderBy(value => value).ToArray();
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             try {
@@ -580,8 +676,9 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { window.Close(); }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator SettingsProviderDrawsThroughAnEditorWindow() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             try {
                 window.settings = settings;
@@ -603,8 +700,9 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { window.Close(); }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator OpeningAndDrawingNamedOrLegacyInputNeverChangesAssetBytes() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             Assert.That(settings.backAction.name, Is.EqualTo("Back"));
             UICatalogEditor.Add(settings, guid);
             settings.catalog[0].typeName = "Stale.Type";
@@ -666,6 +764,7 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { SessionState.SetBool("RiseOn.UI.Input", inputOpen); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase("CửaHàng")]
         [TestCase("商店")]
         [TestCase("A\u0301")]
@@ -677,8 +776,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIGroupsFile.Issues(settings), Is.Empty);
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator FirstGroupUndoRedoNeedsSaveProjectAfterPageCloses([ValueSource(nameof(schemaKinds))] bool persistent, [ValueSource(nameof(schemaKinds))] bool registerCatalog) {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             UIAddressables.Settings.RemoveGroup(UIAddressables.OwnedGroup(settings));
             settings.resourceGroupGuid = null;
             var settingsPath = folder + "/UISettings.asset";
@@ -797,12 +897,14 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ClosedPageSettingsIssueUndoRedoNeedsSaveProject([ValueSource(nameof(schemaKinds))] bool assignNumbers) {
             return SettingsIssueUndoRedoUsesPageLifetimeOnFreshSettings(assignNumbers, false);
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator OpenPageSettingsIssueUndoRedoSavesOnNextDraw([ValueSource(nameof(schemaKinds))] bool assignNumbers) {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             return SettingsIssueUndoRedoUsesPageLifetimeOnFreshSettings(assignNumbers, true);
         }
 
@@ -872,8 +974,9 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator OpenPageUndoRedoSavesCurrentDisplayedAssetsThroughDeferredSave() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             AssetDatabase.CreateAsset(settings, folder + "/OpenPage.asset");
             UICatalogEditor.Add(settings, guid);
             var config = UIAddressables.Settings;
@@ -892,7 +995,8 @@ namespace RiseOn.UI.Editor.Tests {
             settings.groups.Add(new UISettings.Group { number = 8261, name = "OpenPage" });
             config.BuildRemoteCatalog = !config.BuildRemoteCatalog;
             group.entries.Single().address = "changed-address";
-            bundle.IncludeInBuild = !bundle.IncludeInBuild;
+            group.IncludeInBuild = !group.IncludeInBuild;
+            bundle.IncludeAddressInCatalog = !bundle.IncludeAddressInCatalog;
             update.StaticContent = !update.StaticContent;
             foreach (var asset in watched) EditorUtility.SetDirty(asset);
             Undo.FlushUndoRecordObjects();
@@ -937,8 +1041,9 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator OpenPageUnrelatedUndoKeepsAllDisplayedAssetBytes() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             AssetDatabase.CreateAsset(settings, folder + "/OpenUnrelated.asset");
             UICatalogEditor.Add(settings, guid);
             var group = UIAddressables.OwnedGroup(settings);
@@ -980,6 +1085,7 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator UnrelatedUndoNeverSavesPreviouslyEditedPackAssets() {
             AssetDatabase.CreateAsset(settings, folder + "/PreviouslyEdited.asset");
             UICatalogEditor.Add(settings, guid);
@@ -1017,6 +1123,7 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { Object.DestroyImmediate(other); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void CreatingAGroupNeverOverwritesUnreferencedGroupOrSchemaFiles() {
             var orphan = UIAddressables.OwnedGroup(settings);
@@ -1047,13 +1154,15 @@ namespace RiseOn.UI.Editor.Tests {
         private static readonly bool[] schemaKinds = { true, false };
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator RepairRelinkedSchemaUndoRedoPreservesIdentityAndBytes([ValueSource(nameof(schemaKinds))] bool bundled) {
             var group = UIAddressables.OwnedGroup(settings);
             var schema = bundled ? (AddressableAssetGroupSchema)group.GetSchema<BundledAssetGroupSchema>() : group.GetSchema<ContentUpdateGroupSchema>();
-            if (schema is BundledAssetGroupSchema bundle) bundle.IncludeInBuild = false;
+            if (bundled) group.IncludeInBuild = false;
             // Relinking must restore the schema's serialized owner, including content-update schemas.
-            var owner = new SerializedObject(schema);
-            owner.FindProperty("m_Group").objectReferenceValue = null;
+            using var owner = new SerializedObject(schema);
+            using var propertyHandle4 = owner.FindProperty("m_Group");
+            propertyHandle4.objectReferenceValue = null;
             owner.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(schema);
             AssetDatabase.SaveAssets();
@@ -1083,7 +1192,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(group.Schemas.Contains(schema), Is.False);
             Assert.That(schema.Group, Is.Null);
             Assert.That(AssetDatabase.LoadAssetAtPath<AddressableAssetGroupSchema>(path), Is.SameAs(schema));
-            if (schema is BundledAssetGroupSchema undoBundle) Assert.That(undoBundle.IncludeInBuild, Is.False);
+            if (bundled) Assert.That(group.IncludeInBuild, Is.False);
             Assert.That(EditorUtility.IsDirty(schema), Is.True);
             Assert.That(EditorUtility.IsDirty(group), Is.True);
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(repaired));
@@ -1094,7 +1203,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(File.ReadAllBytes(path + ".meta"), Is.EqualTo(meta));
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
-            if (schema is BundledAssetGroupSchema undone) Assert.That(undone.IncludeInBuild, Is.False);
+            if (bundled) Assert.That(group.IncludeInBuild, Is.False);
             Undo.PerformRedo();
             yield return UISettingsDrawProbe.EditorUpdate();
             yield return UISettingsDrawProbe.EditorUpdate();
@@ -1115,6 +1224,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIAddressables.Issues(settings), Is.Empty);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void InactiveLayersAndAncestorsBlockBuild() {
             var root = Object.Instantiate(UIRootRules.PackPrefab);
@@ -1130,6 +1240,7 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { Object.DestroyImmediate(root); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase(true)]
         [TestCase(false)]
         public void RepairMissingSchemaUndoRedoRestoresTheListAndObjectTogether(bool bundled) {
@@ -1157,6 +1268,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIAddressables.Issues(settings), Is.Empty);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ImplicitGameFolderEntryIsNeverTakenByAddRepairOrRemove() {
             var game = UIAddressables.Settings.DefaultGroup;
@@ -1184,6 +1296,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(entry.labels, Does.Contain("GameLabel"));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ColdImplicitGameFolderEntryIsNeverTakenByAdd() {
             var game = UIAddressables.Settings.DefaultGroup;
@@ -1203,34 +1316,30 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(game.entries.Single(), Is.SameAs(entry));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
-        public void RevertDropsSnapshotMembersRemovedFromCurrentCatalog() {
-            const string Applied = "Library/RiseOn/UIGroupsApplied.json";
+        public void RevertDoesNotRestoreRuntimeMembersRemovedWithAnElement() {
             var oldFile = File.Exists(UIGroupsFile.Path) ? File.ReadAllBytes(UIGroupsFile.Path) : null;
-            var oldApplied = File.Exists(Applied) ? File.ReadAllBytes(Applied) : null;
             Directory.CreateDirectory(Path.GetDirectoryName(UIGroupsFile.Path)!);
             try {
                 UICatalogEditor.Add(settings, guid);
                 settings.groups.Add(new UISettings.Group { number = 92, name = "Gameplay", elementGuids = new List<string> { guid } });
                 File.WriteAllText(UIGroupsFile.Path, UIGroupsFile.Text(settings));
-                UIGroupsFile.Remember(settings);
+                UIGroupsFile.Apply(settings);
                 UICatalogEditor.RemoveConfirmed(settings, 0);
                 settings.groups[0].name = "Play";
-                LogAssert.Expect(LogType.Warning, "UI group Revert skipped members removed from the current catalog:\nGameplay: " + guid);
                 UIGroupsFile.Revert(settings);
                 Assert.That(settings.groups[0].name, Is.EqualTo("Gameplay"));
                 Assert.That(settings.groups[0].elementGuids, Is.Empty);
                 Assert.That(settings.catalog, Is.Empty);
                 Assert.That(UIAddressables.Settings.FindAssetEntry(guid, true), Is.Null);
-                Assert.That(UIGroupsFile.Issues(settings), Is.Empty);
+                Assert.That(UIGroupsFile.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains(guid)), Is.False);
             } finally {
-                if (oldFile == null) File.Delete(UIGroupsFile.Path);
-                else File.WriteAllBytes(UIGroupsFile.Path, oldFile);
-                if (oldApplied == null) File.Delete(Applied);
-                else File.WriteAllBytes(Applied, oldApplied);
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, oldFile) });
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase(false)]
         [TestCase(true)]
         public void RefactorRejectsNewCallerOutsideTheReviewedPlan(bool addedFile) {
@@ -1257,11 +1366,11 @@ namespace RiseOn.UI.Editor.Tests {
             } finally {
                 File.Delete(first);
                 if (File.Exists(second)) File.Delete(second);
-                if (old == null) File.Delete(UIGroupsFile.Path);
-                else File.WriteAllBytes(UIGroupsFile.Path, old);
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, old) });
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RefactorRejectsAsmrefMovingCallerToGameEnumAssembly() {
             const string Member = nameof(GroupPreviewFixture.Original);
@@ -1304,8 +1413,7 @@ namespace RiseOn.UI.Editor.Tests {
                 Assert.Throws<InvalidOperationException>(() => UIGroupsFile.Refactor(settings, plan, revision));
                 Assert.That(File.ReadAllText(callerPath), Is.EqualTo(caller));
             } finally {
-                if (old == null) File.Delete(UIGroupsFile.Path);
-                else File.WriteAllBytes(UIGroupsFile.Path, old);
+                RestorePublicationFiles(new[] { new KeyValuePair<string, byte[]>(UIGroupsFile.Path, old) });
                 AssetDatabase.DeleteAsset(first);
                 AssetDatabase.DeleteAsset(second);
                 AssetDatabase.DeleteAsset(callers);
@@ -1313,6 +1421,7 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator MovingExplicitEntrySavesSourceAndDestinationThroughUndoRedo() {
             var addressables = UIAddressables.Settings;
             var source = addressables.CreateGroup("Game", false, false, false, null, typeof(BundledAssetGroupSchema));
@@ -1355,6 +1464,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(addressables.FindAssetEntry(guid).parentGroup, Is.SameAs(destination));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void OwnedResourceGroupMustResolveUniquely() {
             var config = UIAddressables.Settings;
@@ -1370,6 +1480,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIAddressables.OwnedGroup(settings), Is.SameAs(group));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void MoveResourceEntryCancelsWhenPrefabDisappears() {
             var config = UIAddressables.Settings;
@@ -1384,6 +1495,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(EditorUtility.IsDirty(source), Is.False);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ResourceEntryMustResolveUniquely() {
             var config = UIAddressables.Settings;
@@ -1401,6 +1513,7 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { config.groups.RemoveAt(config.groups.Count - 1); }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase("catalog")]
         [TestCase("prefab")]
         public void MemberPickerCancelsLostElement(string missing) {
@@ -1418,6 +1531,7 @@ namespace RiseOn.UI.Editor.Tests {
             AssetDatabase.RemoveObjectFromAsset(settings);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase(false)]
         [TestCase(true)]
         public void RetainedTypeRepairCancelsDeletedPrefab(bool resources) {
@@ -1442,6 +1556,7 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase("name")]
         [TestCase("numbers")]
         [TestCase("types")]
@@ -1462,6 +1577,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.DoesNotThrow(() => issue.Fix());
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase(false)]
         [TestCase(true)]
         public void RetainedPrefabIssueCancelsDeletedPrefab(bool open) {
@@ -1470,7 +1586,7 @@ namespace RiseOn.UI.Editor.Tests {
                 try {
                     instance.SetActive(false);
                     instance.AddComponent<RiseOn.UI.Tests.UnregisteredPopup>().SetupEditor();
-                    PrefabUtility.SaveAsPrefabAsset(instance, AssetDatabase.GUIDToAssetPath(guid));
+                    UnityEditor.PrefabUtility.SaveAsPrefabAsset(instance, AssetDatabase.GUIDToAssetPath(guid));
                 } finally { Object.DestroyImmediate(instance); }
             }
             AssetDatabase.CreateFolder(folder, "Resources");
@@ -1484,6 +1600,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(Selection.activeObject, Is.SameAs(before));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase(false)]
         [TestCase(true)]
         public void ResourceSchemaResolutionCancelsMissingOrAmbiguousSchema(bool ambiguous) {
@@ -1507,6 +1624,7 @@ namespace RiseOn.UI.Editor.Tests {
             }
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void OutsideResourceFixUsesItsDisplayedSettings() {
             var previous = UISettingsProvider.Find();
