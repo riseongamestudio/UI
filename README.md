@@ -34,7 +34,7 @@ Add the RiseOn registry and install `com.riseon.ui` from the Package Manager. Th
 ```
 <!-- /riseon:self-install -->
 
-For Git installation, use `https://github.com/riseongamestudio/UI.git#v2.0.18`. For a local checkout, select the package folder containing `package.json` or use `"com.riseon.ui": "file:../UI"` in the project manifest.
+For Git installation, use `https://github.com/riseongamestudio/UI.git`. For a local checkout, select the package folder containing `package.json` or use `"com.riseon.ui": "file:../UI"` in the project manifest.
 
 Odin Inspector is licensed software and must be imported into the project before opening Unity.
 
