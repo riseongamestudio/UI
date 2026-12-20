@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RiseOn.Core.Editor;
 using UnityEditor;
+using UnityPrefabUtility = UnityEditor.PrefabUtility;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace RiseOn.UI.Editor {
 
         /// <summary>A prefab asset whose root object holds a <see cref="UIRoot"/>, a variant of the package root or not.</summary>
         internal static bool IsRoot(GameObject prefab) {
-            return prefab != null && PrefabUtility.IsPartOfPrefabAsset(prefab) && prefab.transform.parent == null && prefab.GetComponent<UIRoot>() != null;
+            return prefab != null && UnityPrefabUtility.IsPartOfPrefabAsset(prefab) && prefab.transform.parent == null && prefab.GetComponent<UIRoot>() != null;
         }
 
         /// <summary>The paths of every prefab asset that can be the root.</summary>
@@ -26,7 +27,7 @@ namespace RiseOn.UI.Editor {
             if (settings == null) return true;
             if (settings.rootPrefab != null) return false;
             using var asset = new SerializedObject(settings);
-            return asset.FindProperty(nameof(UISettings.rootPrefab)).objectReferenceInstanceIDValue is not 0;
+            return asset.FindProperty(nameof(UISettings.rootPrefab)).objectReferenceEntityIdValue != default;
         }
 
         internal static GameObject Source(UISettings settings) {
@@ -97,14 +98,14 @@ namespace RiseOn.UI.Editor {
                 var scene = EditorSceneManager.NewPreviewScene();
                 GameObject instance = null;
                 try {
-                    instance = (GameObject)PrefabUtility.InstantiatePrefab(source, scene);
-                    prefab = PrefabUtility.SaveAsPrefabAsset(instance, path);
+                    instance = (GameObject)UnityPrefabUtility.InstantiatePrefab(source, scene);
+                    prefab = UnityPrefabUtility.SaveAsPrefabAsset(instance, path);
                     // Overlay Canvas drives scene instances, including their default root overrides.
                     // Normalize the asset itself so every root transform value inherits from the source.
-                    var modifications = new List<PropertyModification>(PrefabUtility.GetPropertyModifications(prefab));
+                    var modifications = new List<PropertyModification>(UnityPrefabUtility.GetPropertyModifications(prefab));
                     modifications.RemoveAll(modification => modification.target == source.transform);
-                    PrefabUtility.SetPropertyModifications(prefab, modifications.ToArray());
-                    PrefabUtility.SavePrefabAsset(prefab);
+                    UnityPrefabUtility.SetPropertyModifications(prefab, modifications.ToArray());
+                    UnityPrefabUtility.SavePrefabAsset(prefab);
                     // Complete normalization before callers retain the persistent asset's identity.
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
                     prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);

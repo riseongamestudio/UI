@@ -14,15 +14,15 @@ namespace RiseOn.UI.Editor {
             var name = System.Enum.GetName(typeof(UIGroup), number);
             if (name != null) foreach (var path in CodeRename.Preview(typeof(UIGroup), new[] { (name, "__RiseOnRemoved_" + number) }).Paths) usages.Add(path);
             var ids = new HashSet<int> { number };
-            var loaded = new HashSet<int>();
+            var loaded = new HashSet<ulong>();
             for (var i = 0; i < SceneManager.sceneCount; ++i) {
                 var scene = SceneManager.GetSceneAt(i);
                 if (!scene.isLoaded) continue;
-                loaded.Add(scene.handle);
+                loaded.Add(scene.handle.GetRawData());
                 InspectScene(scene, scene.path, ids, usages);
             }
             var stage = PrefabStageUtility.GetCurrentPrefabStage();
-            if (stage != null && loaded.Add(stage.scene.handle)) InspectScene(stage.scene, stage.assetPath, ids, usages);
+            if (stage != null && loaded.Add(stage.scene.handle.GetRawData())) InspectScene(stage.scene, stage.assetPath, ids, usages);
             foreach (var guid in AssetDatabase.FindAssets("t:Prefab t:ScriptableObject t:Scene", new[] { "Assets" })) {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 if (path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) {

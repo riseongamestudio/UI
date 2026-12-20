@@ -29,7 +29,7 @@ Add the RiseOn registry and install `com.riseon.ui` from the Package Manager. Th
   "scopedRegistries": [
     {"name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"]}
   ],
-  "dependencies": {"com.riseon.ui": "2.0.9"}
+  "dependencies": {"com.riseon.ui": "2.0.18"}
 }
 ```
 <!-- /riseon:self-install -->
