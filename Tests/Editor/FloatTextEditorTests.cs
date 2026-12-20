@@ -185,6 +185,10 @@ namespace RiseOn.UI.Editor.Tests {
             var paths = new[] { UIGroupsFile.Path, UIGroupsFile.Path + ".meta", FloatTextGroupsFile.Path, FloatTextGroupsFile.Path + ".meta" };
             var previous = paths.ToDictionary(path => path, path => File.Exists(path) ? File.ReadAllBytes(path) : null);
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
+            var folds = new Dictionary<string, bool> {
+                [UISettingsProvider.GroupsKey] = SessionState.GetBool(UISettingsProvider.GroupsKey, true),
+                [FloatTextSettings.Key] = SessionState.GetBool(FloatTextSettings.Key, true)
+            };
             try {
                 if (floatText) {
                     settings.floatTextGroups.Add(new UISettings.FloatTextGroupDefinition { name = "Damage", number = 17 });
@@ -194,6 +198,10 @@ namespace RiseOn.UI.Editor.Tests {
                     Assert.That(FloatTextGroupsFile.IsCurrent(settings, 17), Is.True, "Runtime Gap edits do not publish an identity.");
                     settings.floatTextGroups[0].name = "Hit";
                     settings.floatTextGroups[1].name = "not a valid identifier";
+                    foreach (var key in FloatTextSettings.FoldKeys(settings, settings.GetEntityId())) {
+                        folds[key] = SessionState.GetBool(key, false);
+                        SessionState.SetBool(key, true);
+                    }
                 } else {
                     settings.groups.Add(new UISettings.Group { name = "UI", number = 17 });
                     settings.groups.Add(new UISettings.Group { name = "Other", number = 18 });
@@ -211,6 +219,7 @@ namespace RiseOn.UI.Editor.Tests {
                 Assert.That(window.controls["Apply group: 17"].Enabled, Is.True, "Only the actual merged published output may disable this action.");
                 Assert.That(window.controls["Apply group: 18"].Enabled, Is.False);
             } finally {
+                foreach (var fold in folds) SessionState.SetBool(fold.Key, fold.Value);
                 window.Close();
                 foreach (var pair in previous) {
                     if (pair.Value == null) { if (File.Exists(pair.Key)) File.Delete(pair.Key); }

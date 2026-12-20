@@ -25,4 +25,6 @@ jobs:
       - name: Test UI generator source and contracts
         run: dotnet run --project Generator~/Tests/AnalyzerChecks.csproj --no-restore
       - name: Test exact shipped generator binary
-        run: dotnet Generator~/Tests/bin/Debug/net8.0/AnalyzerChecks.dll .riseon-state/analyzer-checks.xml Runtime/Generator/RiseOnUIGenerator.dll
+        run: |
+          mkdir -p .riseon-state
+          dotnet Generator~/Tests/bin/Debug/net8.0/AnalyzerChecks.dll .riseon-state/analyzer-checks.xml Runtime/Generator/RiseOnUIGenerator.dll

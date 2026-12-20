@@ -186,14 +186,8 @@ namespace RiseOn.UI.Editor.Tests {
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
             if (state is "missing-panel") AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
-            // This fixture's unique panel GUID has never had a successful SDK lookup.
-            // Keep the serialized hash invalid too, as it is immediately after native Undo.
-            if (state is "cold") {
-                using var serialized = new SerializedObject(config);
-                using var propertyHandle5 = serialized.FindProperty("m_currentHash");
-                propertyHandle5.hash128Value = default;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-            }
+            // Addressables 4.2 computes currentHash lazily outside the serialized asset.
+            if (state is "cold") config.SetDirty(AddressableAssetSettings.ModificationEvent.BatchModification, owned, false);
             var targets = new List<Object> { settings, config, owned, foreign };
             targets.AddRange(config.groups.Where(group => group != null).SelectMany(group => group.Schemas));
             var prefab = UICatalogEditor.Panel(guid);
@@ -948,7 +942,7 @@ namespace RiseOn.UI.Editor.Tests {
                     if (!string.IsNullOrEmpty(propertyHandle10.stringValue)) continue;
                     // Serializing config sorts by SDK Guid and would heal this malformed fixture before Plan.
                     // Compare its references here; the malformed group's own fields are checked independently.
-                    // Valid/cold configurations below still compare every serialized field, including m_currentHash.
+                    // Valid/cold configurations below still compare every serialized field.
                     return string.Join("|", config.groups.Select(group => group != null ? group.GetEntityId().ToString() : "null"));
                 }
             }

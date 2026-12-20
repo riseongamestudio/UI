@@ -23,6 +23,9 @@ namespace RiseOn.UI.Editor.Tests {
         private string folder;
         private string guid;
         private AddressableAssetSettings previousSettings;
+        private AddressableAssetSettingsDefaultObject previousDefault;
+        private bool temporaryDefault;
+        private const string DefaultConfigKey = AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName;
         private Dictionary<AddressableAssetSettings, AddressableAssetGroup[]> previousGroups;
         private Dictionary<string, byte[]> previousConfigurationBytes;
         private Dictionary<string, byte[]> previousPublicationBytes;
@@ -43,13 +46,23 @@ namespace RiseOn.UI.Editor.Tests {
             folder = "Assets/UIEditorTests_" + Guid.NewGuid().ToString("N");
             AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
             settings = ScriptableObject.CreateInstance<UISettings>();
-            previousSettings = AddressableAssetSettingsDefaultObject.Settings;
+            EditorBuildSettings.TryGetConfigObject(DefaultConfigKey, out previousDefault);
+            previousSettings = AddressableAssetSettingsDefaultObject.SettingsExists ? AddressableAssetSettingsDefaultObject.Settings : null;
             // Addressables keeps import callbacks for earlier defaults; temporary group imports also reach those assets.
             previousGroups = Resources.FindObjectsOfTypeAll<AddressableAssetSettings>()
                 .Where(EditorUtility.IsPersistent).ToDictionary(asset => asset, asset => asset.groups.ToArray());
             previousConfigurationBytes = previousGroups.Keys.Select(AssetDatabase.GetAssetPath).Where(File.Exists).Distinct().ToDictionary(path => path, File.ReadAllBytes);
             Undo.undoRedoEvent += RestorePreviousGroups;
-            AddressableAssetSettingsDefaultObject.Settings = AddressableAssetSettings.Create(folder + "/Addressables", "UIEditorAddressables", true, true);
+            // The Addressables setter creates a persistent DefaultObject even for null.
+            // Keep the temporary registration inside the fixture and restore the original object.
+            // Group creation can read the default. Register the wrapper only after
+            // the settings asset is ready, so this lookup cannot observe an empty GUID.
+            var configuration = AddressableAssetSettings.Create(folder + "/Addressables", "UIEditorAddressables", true, true);
+            var temporary = ScriptableObject.CreateInstance<AddressableAssetSettingsDefaultObject>();
+            AssetDatabase.CreateAsset(temporary, folder + "/DefaultObject.asset");
+            EditorBuildSettings.AddConfigObject(DefaultConfigKey, temporary, true);
+            temporaryDefault = true;
+            AddressableAssetSettingsDefaultObject.Settings = configuration;
             UIAddressables.RepairAll(settings);
             Assert.That(UIAddressables.Settings.groups.Count(group => group == UIAddressables.OwnedGroup(settings)), Is.EqualTo(1), "The fixture must not hide duplicate group references.");
             var instance = new GameObject("Panel", typeof(RectTransform), typeof(CanvasGroup));
@@ -66,7 +79,12 @@ namespace RiseOn.UI.Editor.Tests {
             UISettingsProvider.ReleasePreview();
             UIRootSaveProbe.assetWrites.Clear();
             if (settings != null && guid != null) UIAddressables.Remove(settings, guid);
-            if (previousGroups != null) AddressableAssetSettingsDefaultObject.Settings = previousSettings;
+            if (temporaryDefault) {
+                AddressableAssetSettingsDefaultObject.Settings = previousSettings;
+                EditorBuildSettings.RemoveConfigObject(DefaultConfigKey);
+                if (previousDefault != null) EditorBuildSettings.AddConfigObject(DefaultConfigKey, previousDefault, true);
+                temporaryDefault = false;
+            }
             if (folder != null) AssetDatabase.DeleteAsset(folder);
             RestorePreviousGroups(default);
             Undo.undoRedoEvent -= RestorePreviousGroups;
@@ -977,7 +995,8 @@ namespace RiseOn.UI.Editor.Tests {
             settings.groups.Add(new UISettings.Group { number = 8261, name = "OpenPage" });
             config.BuildRemoteCatalog = !config.BuildRemoteCatalog;
             group.entries.Single().address = "changed-address";
-            bundle.IncludeInBuild = !bundle.IncludeInBuild;
+            group.IncludeInBuild = !group.IncludeInBuild;
+            bundle.IncludeAddressInCatalog = !bundle.IncludeAddressInCatalog;
             update.StaticContent = !update.StaticContent;
             foreach (var asset in watched) EditorUtility.SetDirty(asset);
             Undo.FlushUndoRecordObjects();
@@ -1139,7 +1158,7 @@ namespace RiseOn.UI.Editor.Tests {
         public IEnumerator RepairRelinkedSchemaUndoRedoPreservesIdentityAndBytes([ValueSource(nameof(schemaKinds))] bool bundled) {
             var group = UIAddressables.OwnedGroup(settings);
             var schema = bundled ? (AddressableAssetGroupSchema)group.GetSchema<BundledAssetGroupSchema>() : group.GetSchema<ContentUpdateGroupSchema>();
-            if (schema is BundledAssetGroupSchema bundle) bundle.IncludeInBuild = false;
+            if (bundled) group.IncludeInBuild = false;
             // Relinking must restore the schema's serialized owner, including content-update schemas.
             using var owner = new SerializedObject(schema);
             using var propertyHandle4 = owner.FindProperty("m_Group");
@@ -1173,7 +1192,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(group.Schemas.Contains(schema), Is.False);
             Assert.That(schema.Group, Is.Null);
             Assert.That(AssetDatabase.LoadAssetAtPath<AddressableAssetGroupSchema>(path), Is.SameAs(schema));
-            if (schema is BundledAssetGroupSchema undoBundle) Assert.That(undoBundle.IncludeInBuild, Is.False);
+            if (bundled) Assert.That(group.IncludeInBuild, Is.False);
             Assert.That(EditorUtility.IsDirty(schema), Is.True);
             Assert.That(EditorUtility.IsDirty(group), Is.True);
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(repaired));
@@ -1184,7 +1203,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(File.ReadAllBytes(path + ".meta"), Is.EqualTo(meta));
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(before));
-            if (schema is BundledAssetGroupSchema undone) Assert.That(undone.IncludeInBuild, Is.False);
+            if (bundled) Assert.That(group.IncludeInBuild, Is.False);
             Undo.PerformRedo();
             yield return UISettingsDrawProbe.EditorUpdate();
             yield return UISettingsDrawProbe.EditorUpdate();

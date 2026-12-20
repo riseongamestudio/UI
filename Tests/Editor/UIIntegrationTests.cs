@@ -58,7 +58,10 @@ namespace RiseOn.UI.Editor.Tests {
         public void ResourcesRuleOnlyPermitsTheNamedPackageRoot(string path, bool forbidden) {
             Assert.That(UIResourceRules.IsForbidden(path), Is.EqualTo(forbidden));
         }
+    }
 
+    // Catalog mutations use the same isolated Addressables configuration as the settings tests.
+    public sealed partial class UISettingsTests {
         [NUnit.Framework.Timeout(int.MaxValue)]
         [TestCase("Runtime/Elements/Toasts/Concretes/SimpleToast.prefab", typeof(SimpleToast))]
         [TestCase("Runtime/Elements/BusyIndicators/Concretes/SimpleBusyIndicator.prefab", typeof(SimpleBusyIndicator))]

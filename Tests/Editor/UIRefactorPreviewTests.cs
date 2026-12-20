@@ -52,7 +52,7 @@ namespace RiseOn.UI.Editor.Tests {
         [Test, Timeout(int.MaxValue)]
         public void PreviewAndRuntimeDoNotExposeUnusedPresentationOrOwnershipCounters() {
             var root = UnityEditor.PackageManager.PackageInfo.FindForPackageName("com.riseon.ui").resolvedPath;
-            foreach (var file in new[] { "Editor/UIRefactorPreview.cs", "Runtime/Resources/UIResources.cs", "Runtime/UIRoot.cs",
+            foreach (var file in new[] { "Editor/UIRefactorPreview.cs", "Runtime/Catalog/UIResources.cs", "Runtime/UIRoot.cs",
                 "Runtime/FloatText/FloatTextService.cs", "Runtime/Elements/Toasts/ToastManager.cs" }) {
                 var source = File.ReadAllText(Path.Combine(root, file));
                 Assert.That(source, Does.Not.Match(@"\b(?:Message|GroupHandleCount|LivePanelCount|ActiveCount|WaitingCount)\s*=>"));

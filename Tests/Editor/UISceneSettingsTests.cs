@@ -18,22 +18,37 @@ namespace RiseOn.UI.Editor.Tests {
         public void SetUp() { settings = ScriptableObject.CreateInstance<UISettings>(); }
 
         [TearDown]
-        public void TearDown() { UnityEngine.Object.DestroyImmediate(settings); }
+        public void TearDown() {
+            if (pickerFolder != null) AssetDatabase.DeleteAsset(pickerFolder);
+            if (settings != null && !EditorUtility.IsPersistent(settings)) UnityEngine.Object.DestroyImmediate(settings);
+            pickerFolder = null;
+        }
+
+        private string pickerFolder;
+
+        private void PersistPickerOwner() {
+            if (UISettingsProvider.Find(true) != null) Assert.Ignore("Picker tests require a project without another active UI settings asset.");
+            pickerFolder = "Assets/UIPicker_" + Guid.NewGuid().ToString("N");
+            AssetDatabase.CreateFolder("Assets", System.IO.Path.GetFileName(pickerFolder));
+            AssetDatabase.CreateAsset(settings, pickerFolder + "/" + UISettings.ResourceName + ".asset");
+            Assert.That(UISettingsProvider.Find(true), Is.SameAs(settings));
+        }
 
         [NUnit.Framework.Timeout(int.MaxValue)]
+        // The lower bound is the stable release. Its prereleases sort below 4.0.0.
         [TestCase("4.0.0", true)]
 
         [TestCase("4.0.1", true)]
 
         [TestCase("4.1.0-preview.1", true)]
 
-        [TestCase("4.0.0-preview.1", true)]
+        [TestCase("4.0.0-preview.1", false)]
 
         [TestCase("3.9.9", false)]
 
         [TestCase("5.0.0", false)]
 
-        [TestCase("4.0.0-preview", true)]
+        [TestCase("4.0.0-preview", false)]
         [TestCase("1.9.9", false)]
         [TestCase("garbage", false)]
         public void SceneVersionRangeMatchesTheAssemblyGate(string version, bool expected) {
@@ -115,6 +130,7 @@ namespace RiseOn.UI.Editor.Tests {
             if (!UISceneSettings.Available) Assert.Ignore("The optional Scene pack is absent.");
             var scene = EditorBuildSettings.globalScenes.FirstOrDefault(item => item.enabled && !string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(item.path)));
             if (scene == null) Assert.Ignore("The Scene GUI acceptance fixture requires an enabled build scene.");
+            PersistPickerOwner();
             var original = AssetDatabase.AssetPathToGUID(scene.path);
             settings.scenePreloads.Add(new UISettings.ScenePreload { sceneGuid = original });
             SessionState.SetBool(UISceneSettings.Key, true);
@@ -135,7 +151,7 @@ namespace RiseOn.UI.Editor.Tests {
                 ListView list;
                 do {
                     Assert.That(popup != null, Is.True, "The real Scene drawer must keep its choice window open.");
-                    // Utils renders drop-down rows in a separate window from its search controls.
+                    // Core renders drop-down rows in a separate window from its search controls.
                     list = Resources.FindObjectsOfTypeAll<EditorWindow>().Where(item => !previousWindows.Contains(item.GetEntityId()))
                         .Select(item => item.rootVisualElement.Q<ListView>()).FirstOrDefault(value => value?.itemsSource?.Count > 0);
                     if (list?.itemsSource?.Count > 0) break;
@@ -176,6 +192,7 @@ namespace RiseOn.UI.Editor.Tests {
         public IEnumerator HudPickerWritesRegisteredTypeAndNoneAndUndoRestoresBoth() {
             RiseOn.UI.Tests.UITestLane.RequireGraphics();
             if (!UISceneSettings.Available) Assert.Ignore("The optional Scene pack is absent.");
+            PersistPickerOwner();
             settings.scenePreloads.Add(new UISettings.ScenePreload { sceneGuid = Guid.NewGuid().ToString("N") });
             settings.catalog.Add(new UISettings.Element {
                 guid = AssetDatabase.AssetPathToGUID("Packages/com.riseon.ui/Runtime/Elements/Hud/Hud.prefab"),
@@ -211,12 +228,12 @@ namespace RiseOn.UI.Editor.Tests {
                         yield return UISettingsDrawProbe.EditorUpdate();
                     } while (true);
                     // Target the public search field and key handler: direct pooled pointer events do not
-                // enter the hidden Editor's UI Toolkit mouse dispatcher.
-                var wanted = ((SearchNode)list.itemsSource[index]).Label;
-                var search = popup.rootVisualElement.Q<UnityEditor.UIElements.ToolbarSearchField>();
-                search.value = wanted;
-                yield return UISettingsDrawProbe.EditorUpdate();
-                using (var key = KeyDownEvent.GetPooled('\n', KeyCode.Return, EventModifiers.None)) popup.rootVisualElement.SendEvent(key);
+                    // enter the hidden Editor's UI Toolkit mouse dispatcher.
+                    var wanted = ((SearchNode)list.itemsSource[index]).Label;
+                    var search = popup.rootVisualElement.Q<UnityEditor.UIElements.ToolbarSearchField>();
+                    search.value = wanted;
+                    yield return UISettingsDrawProbe.EditorUpdate();
+                    using (var key = KeyDownEvent.GetPooled('\n', KeyCode.Return, EventModifiers.None)) popup.rootVisualElement.SendEvent(key);
                     yield return UISettingsDrawProbe.EditorUpdate();
                     Assert.That(settings.scenePreloads[0].hud.Type, Is.EqualTo(choice is "None" ? null : typeof(StubHud)));
                     if (popup != null) popup.Close();

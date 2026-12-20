@@ -172,7 +172,10 @@ namespace RiseOn.UI.Editor {
                 }
                 Record(bundled, "Configure UI resources");
                 bundled.BundleMode = BundledAssetGroupSchema.BundlePackingMode.PackTogether;
-                bundled.IncludeInBuild = true;
+                if (!group.IncludeInBuild) {
+                    Record(group, "Include UI resources in build");
+                    group.IncludeInBuild = true;
+                }
                 bundled.IncludeAddressInCatalog = true;
                 bundled.IncludeGUIDInCatalog = true;
                 EditorUtility.SetDirty(bundled);
@@ -333,7 +336,7 @@ namespace RiseOn.UI.Editor {
             if (AmbiguousSchemas(group))
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, "The owned UI resource group has ambiguous schemas. Remove the conflicting schema rows before repairing.",
                     "Show resource group", () => { if (group != null) { Selection.activeObject = group; EditorGUIUtility.PingObject(group); } });
-            else if (group != null && (schema == null || Schema<ContentUpdateGroupSchema>(group) == null || !schema.IncludeInBuild || !schema.IncludeAddressInCatalog || !schema.IncludeGUIDInCatalog || schema.BundleMode is not BundledAssetGroupSchema.BundlePackingMode.PackTogether))
+            else if (group != null && (schema == null || Schema<ContentUpdateGroupSchema>(group) == null || !group.IncludeInBuild || !schema.IncludeAddressInCatalog || !schema.IncludeGUIDInCatalog || schema.BundleMode is not BundledAssetGroupSchema.BundlePackingMode.PackTogether))
                 yield return Issue(settings, "The owned UI resource group requires PackTogether, bundled/content-update schemas, IncludeInBuild, and address/GUID catalog entries.");
             foreach (var element in settings.catalog) {
                 if (!entries.TryEntry(element.guid, out var entry)) {

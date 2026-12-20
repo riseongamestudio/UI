@@ -8,6 +8,8 @@ using NUnit.Framework;
 using RiseOn.UI.Editor;
 using RiseOn.Core.Editor;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -116,7 +118,22 @@ namespace RiseOn.UI.Editor.Tests {
             var sceneSetup = UnityEditor.SceneManagement.EditorSceneManager.GetSceneManagerSetup();
             EditorWindow picker = null;
             var shown = false;
+            var configured = false;
+            const string ConfigKey = AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName;
+            EditorBuildSettings.TryGetConfigObject(ConfigKey, out AddressableAssetSettingsDefaultObject previous);
             try {
+                if (!scene && !AddressableAssetSettingsDefaultObject.SettingsExists) {
+                    // Add element requires a resource configuration. Keep the empty-project
+                    // fixture independent of the user's default settings and registration.
+                    AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
+                    var config = AddressableAssetSettings.Create(folder + "/Addressables", "MenuSettings", true, true);
+                    var wrapper = ScriptableObject.CreateInstance<AddressableAssetSettingsDefaultObject>();
+                    AssetDatabase.CreateAsset(wrapper, folder + "/DefaultObject.asset");
+                    EditorBuildSettings.AddConfigObject(ConfigKey, wrapper, true);
+                    configured = true;
+                    AddressableAssetSettingsDefaultObject.Settings = config;
+                    UISettingsValidation.Invalidate();
+                }
                 if (scene) {
                     Assert.That(AssetDatabase.IsValidFolder(folder), Is.False);
                     AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
@@ -141,6 +158,12 @@ namespace RiseOn.UI.Editor.Tests {
                 if (scene) {
                     if (sceneSetup.Any(item => item.isLoaded && item.isActive && !string.IsNullOrEmpty(item.path))) UnityEditor.SceneManagement.EditorSceneManager.RestoreSceneManagerSetup(sceneSetup);
                     else UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
+                }
+                if (configured) {
+                    AddressableAssetSettingsDefaultObject.Settings = null;
+                    EditorBuildSettings.RemoveConfigObject(ConfigKey);
+                    if (previous != null) EditorBuildSettings.AddConfigObject(ConfigKey, previous, true);
+                    UISettingsValidation.Invalidate();
                 }
                 if (AssetDatabase.IsValidFolder(folder)) AssetDatabase.DeleteAsset(folder);
                 UnityEngine.Object.DestroyImmediate(settings);

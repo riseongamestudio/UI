@@ -8,9 +8,6 @@ All notable changes to `com.riseon.ui` are recorded here.
 - Extend catalog resource leases to every supported UI element while preserving shipped resource ownership and GUIDs.
 - Replace panel-only creation with the current element/session APIs; this is a breaking API release without compatibility aliases.
 - Add ownership analyzers, code fixes, editor/runtime/packed acceptance coverage, and explicit TextEffect/uGUI dependencies on Unity 6000.7.0f1 with Odin Inspector 4.1.
-
-## [2.0.19] - 2026-12-20
-
 - Build the source generator with Unity 6000.7.0f1's DotNetSdk Roslyn compiler path.
 - Pin the reusable RiseOn tooling workflows to f1e29294282e631523e2fdf76ae2eb377dcba9ce.
 
