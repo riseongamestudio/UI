@@ -14,6 +14,11 @@ namespace RiseOn.UI {
 
         internal UISession() { }
 
+        internal void Fail(Exception error) {
+            shown.TrySetException(error);
+            hidden.TrySetResult(false);
+        }
+
         internal bool TrySetShown(bool value) {
             return shown.TrySetResult(value);
         }

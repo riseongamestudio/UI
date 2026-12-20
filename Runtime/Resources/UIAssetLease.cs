@@ -12,6 +12,9 @@ namespace RiseOn.UI {
         private bool released;
 
         internal GameObject Prefab => handle.Result;
+        internal bool IsReleased => released;
+        internal bool IsHandleValid => handle.IsValid();
+        internal bool IsRetained => !released && handle.IsValid() && handle.IsDone && handle.Status is AsyncOperationStatus.Succeeded && handle.Result != null;
 
         internal static async UniTask<UIAssetLease> LoadAsync(string guid, string typeName, string assemblyName, CancellationToken ct) {
             ct.ThrowIfCancellationRequested();
@@ -26,10 +29,10 @@ namespace RiseOn.UI {
                 foreach (var child in lease.Prefab.GetComponentsInChildren<Transform>(true)) {
                     foreach (var component in child.GetComponents<Component>()) {
                         if (component == null) throw InvalidPrefab(guid, typeName, "missing script");
-                        if (component is UIElement element && element is IPanel) { count++; panel = element; }
+                        if (component is UIElement element) { count++; panel = element; }
                     }
                 }
-                if (count is not 1 || panel == null || panel.gameObject != lease.Prefab) throw InvalidPrefab(guid, typeName, "requires exactly one panel on the prefab root");
+                if (count is not 1 || panel == null || panel.gameObject != lease.Prefab || panel is not (IPanel or Hud or Widget or Toast or BusyIndicator)) throw InvalidPrefab(guid, typeName, "requires exactly one panel, Hud, Widget, Toast, or BusyIndicator on the prefab root");
                 var type = panel.GetType();
                 if (type.FullName != typeName || type.Assembly.GetName().Name != assemblyName) throw InvalidPrefab(guid, typeName, $"found {type.FullName} ({type.Assembly.GetName().Name})");
                 return lease;

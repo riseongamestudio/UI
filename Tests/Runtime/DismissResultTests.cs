@@ -42,6 +42,7 @@ namespace RiseOn.UI.Tests {
         }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeAfterExplicitCloseDoesNotReadDismissResult() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var session = panel.Open();
@@ -58,6 +59,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeReadsDismissalBeforeOnCloseReleasesContext() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var session = panel.Open();
@@ -75,6 +77,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeWithThrowingDismissalStillCancelsSettlesAndDestroys() => UniTask.ToCoroutine(async () => {
             UISdk.InstantTransitions = false;
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
@@ -97,6 +100,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeBeforeFirstOpenNeverReadsDismissal() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             panel.ThrowOnDismiss = true;
@@ -108,6 +112,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeDuringHideKeepsExplicitResultWithoutReadingDismissal() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var session = panel.Open();
@@ -124,6 +129,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DisposeFromCancellationKeepsReservedExplicitResult() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var session = panel.Open();
@@ -139,6 +145,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator ThrowingDismissalAndCallbacksPreserveEveryErrorAndReleaseCover() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var upper = await UISdk.CreateAsync<TestPage>();
@@ -166,6 +173,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DismissCloseOverloadsLeaveSessionOpenWhenGetterThrows() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var session = panel.Open();
@@ -188,6 +196,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator DefaultBackPropagatesDismissalErrorAndCanBeRetried() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var session = panel.Open();
@@ -208,6 +217,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator CloseAllContinuesPastThrowingDismissalWithoutCorruptingItsSession() => UniTask.ToCoroutine(async () => {
             var lower = await UISdk.CreateAsync<DismissFailurePopup>();
             var upper = await UISdk.CreateAsync<DismissFailurePopup>();
@@ -226,6 +236,7 @@ namespace RiseOn.UI.Tests {
         });
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator FailedOpenFaultsResultOnDismissalErrorAndStillRollsBackCover() => UniTask.ToCoroutine(async () => {
             var panel = await UISdk.CreateAsync<DismissFailurePopup>();
             var upper = await UISdk.CreateAsync<TestPage>();

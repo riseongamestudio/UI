@@ -57,7 +57,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 0.6}
@@ -87,7 +87,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
   m_Navigation:
     m_Mode: 0
@@ -127,10 +127,10 @@ MonoBehaviour:
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
+          m_ObjectArgumentAssemblyTypeName:
           m_IntArgument: 0
           m_FloatArgument: 0
-          m_StringArgument: 
+          m_StringArgument:
           m_BoolArgument: 0
         m_CallState: 2
 --- !u!225 &4016422682335232793
@@ -194,124 +194,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d2a3b19b11574da4857eb617efc5057c, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: RiseOn.UI::RiseOn.UI.StubPopup
   transBlocker: {fileID: 1349258254373580187}
   transDuration: 0.5
   transition:
-    targets:
-      items:
-      - value:
-          rid: 4316843827872399388
-      - value:
-          rid: 4316843827872399389
+    source: 0
+    asset: {fileID: 11400000, guid: c0bd2cb3f3fda384790d88cb3c0bb561, type: 2}
+    target: {fileID: 8565140180978798283}
+    custom:
+      link: {fileID: 0}
+      targets:
+        items: []
+  backdrop: {fileID: 4016422682335232793}
+  content: {fileID: 4830636950880601372}
   references:
     version: 2
-    RefIds:
-    - rid: 4316843827872399388
-      type: {class: 'TransitionTarget`1[[UnityEngine.CanvasGroup, UnityEngine.UIModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        label: Backdrop
-        target:
-          value: {fileID: 4016422682335232793}
-        nodes:
-          items:
-          - value:
-              rid: 4316843827872399390
-    - rid: 4316843827872399389
-      type: {class: 'TransitionTarget`1[[UnityEngine.Transform, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        label: Content
-        target:
-          value: {fileID: 4830636950880601372}
-        nodes:
-          items:
-          - value:
-              rid: 4316843827872399391
-    - rid: 4316843827872399390
-      type: {class: 'TransitionProperty`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        member: alpha
-        modifier:
-          rid: 4316843827872399392
-    - rid: 4316843827872399391
-      type: {class: 'TransitionProperty`2[[UnityEngine.Transform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        member: localScale
-        modifier:
-          rid: 4316843827872399393
-    - rid: 4316843827872399392
-      type: {class: 'MultiplicationModifier`2[[UnityEngine.CanvasGroup, UnityEngine.UIModule],[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        from:
-          rid: 4316843827872399396
-        range: {x: 0, y: 1}
-        ease:
-          ease: 5
-          curve:
-            serializedVersion: 2
-            m_Curve:
-            - serializedVersion: 3
-              time: 0
-              value: 0
-              inSlope: 0
-              outSlope: 0
-              tangentMode: 0
-              weightedMode: 0
-              inWeight: 0
-              outWeight: 0
-            - serializedVersion: 3
-              time: 1
-              value: 1
-              inSlope: 0
-              outSlope: 0
-              tangentMode: 0
-              weightedMode: 0
-              inWeight: 0
-              outWeight: 0
-            m_PreInfinity: 2
-            m_PostInfinity: 2
-            m_RotationOrder: 4
-    - rid: 4316843827872399393
-      type: {class: 'MultiplicationModifier`2[[UnityEngine.Transform, UnityEngine.CoreModule],[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        from:
-          rid: 4316843827872399398
-        range: {x: 0, y: 1}
-        ease:
-          ease: 26
-          curve:
-            serializedVersion: 2
-            m_Curve:
-            - serializedVersion: 3
-              time: 0
-              value: 0
-              inSlope: 0
-              outSlope: 0
-              tangentMode: 0
-              weightedMode: 0
-              inWeight: 0
-              outWeight: 0
-            - serializedVersion: 3
-              time: 1
-              value: 1
-              inSlope: 0
-              outSlope: 0
-              tangentMode: 0
-              weightedMode: 0
-              inWeight: 0
-              outWeight: 0
-            m_PreInfinity: 2
-            m_PostInfinity: 2
-            m_RotationOrder: 4
-    - rid: 4316843827872399396
-      type: {class: 'ConstantSource`1[[System.Single, mscorlib]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        value: 0
-    - rid: 4316843827872399398
-      type: {class: 'ConstantSource`1[[UnityEngine.Vector3, UnityEngine.CoreModule]]', ns: RiseOn.Transition, asm: RiseOn.Transition}
-      data:
-        value: {x: 0, y: 0, z: 0}
+    RefIds: []
 --- !u!225 &4145157710360113867
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -454,7 +353,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -530,7 +429,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 0, b: 0, a: 1}
@@ -560,7 +459,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
   m_Navigation:
     m_Mode: 3
@@ -600,10 +499,10 @@ MonoBehaviour:
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
+          m_ObjectArgumentAssemblyTypeName:
           m_IntArgument: 0
           m_FloatArgument: 0
-          m_StringArgument: 
+          m_StringArgument:
           m_BoolArgument: 0
         m_CallState: 2
 --- !u!1 &7531512317911988337
@@ -661,7 +560,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -798,7 +697,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c559edfac7a14c30948ab6f859f3b495, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: RiseOn.Core.UI::RiseOn.Core.UI.RaycastBlocker
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}

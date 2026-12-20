@@ -15,7 +15,19 @@ namespace RiseOn.UI {
         private long nextId;
         private bool stopped;
 
-        internal int GroupHandleCount => groupLeases.Count;
+
+        internal bool IsDisposed => stopped;
+
+        internal KeyValuePair<long, UIAssetLease[]>[] SnapshotGroups() {
+            var snapshot = new KeyValuePair<long, UIAssetLease[]>[groupLeases.Count];
+            var index = 0;
+            foreach (var row in groupLeases) snapshot[index++] = new KeyValuePair<long, UIAssetLease[]>(row.Key, row.Value.ToArray());
+            return snapshot;
+        }
+
+        internal bool Contains(Type type) {
+            return catalog.ContainsKey((type.FullName, type.Assembly.GetName().Name));
+        }
 
         internal UIResources(UISettings settings) {
             foreach (var entry in settings.catalog) {
@@ -37,7 +49,7 @@ namespace RiseOn.UI {
             lifetime = new CancellationTokenSource();
         }
 
-        internal async UniTask<UIAssetLease> LoadPanelAsync(Type type, CancellationToken ct) {
+        internal async UniTask<UIAssetLease> LoadElementAsync(Type type, CancellationToken ct) {
             if (stopped) throw new ObjectDisposedException(nameof(UIResources));
             if (!catalog.TryGetValue((type.FullName, type.Assembly.GetName().Name), out var guid))
                 throw new InvalidOperationException($"No prefab registered for {type.FullName}. Register it in Project Settings > RiseOn > UI (Resources/{UISettings.ResourceName}).");

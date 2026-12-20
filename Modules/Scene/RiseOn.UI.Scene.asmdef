@@ -1,0 +1,22 @@
+{
+  "name": "RiseOn.UI.Scene",
+  "rootNamespace": "RiseOn.UI.Scene",
+  "references": [
+    "RiseOn.UI",
+    "RiseOn.Scene",
+    "RiseOn.Scene.Core",
+    "UniTask",
+    "RiseOn.Serialization"
+  ],
+  "defineConstraints": [
+    "ODIN_INSPECTOR_4_1",
+    "UI_SUPPORT_SCENE"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.riseon.scene",
+      "expression": "[4.0.0,5.0.0)",
+      "define": "UI_SUPPORT_SCENE"
+    }
+  ]
+}

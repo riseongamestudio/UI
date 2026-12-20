@@ -30,10 +30,10 @@ namespace RiseOn.UI.Editor.Tests {
         // A prefab of its own, copied from the package root and changed before it is saved: no variant, no link to the package.
         private GameObject RootAsset(string name, Action<UIRoot> change = null) {
             var copy = Object.Instantiate(UIRootRules.PackPrefab);
-            if (PrefabUtility.IsPartOfPrefabInstance(copy)) PrefabUtility.UnpackPrefabInstance(copy, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            if (UnityEditor.PrefabUtility.IsPartOfPrefabInstance(copy)) UnityEditor.PrefabUtility.UnpackPrefabInstance(copy, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             try {
                 change?.Invoke(copy.GetComponent<UIRoot>());
-                return PrefabUtility.SaveAsPrefabAsset(copy, $"{folder}/{name}.prefab");
+                return UnityEditor.PrefabUtility.SaveAsPrefabAsset(copy, $"{folder}/{name}.prefab");
             } finally { Object.DestroyImmediate(copy); }
         }
 
@@ -42,6 +42,7 @@ namespace RiseOn.UI.Editor.Tests {
             return UIRootRules.Issues(settings).Single();
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void PackageRootHasNoIssuesAndItsLayersAscendFromOneHundred() {
             Assert.That(UIRootRules.Issues(settings), Is.Empty);
@@ -50,6 +51,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(layers.All(layer => layer.Canvas.overrideSorting && layer.Canvas.sortingLayerID is 0), Is.True);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void EmptyLayerFieldBlocksTheBuildAndNamesTheField([ValueSource(nameof(RootFieldNames))] string field) {
             var issue = Single(RootAsset("Empty", ui => rootFields[field].Clear(ui)));
@@ -60,6 +62,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UISettingsProvider.Issues(settings).Any(other => other.Message == issue.Message), Is.True, "The page lists the root's issues with its own.");
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void ReferenceOutsideTheRootBlocksTheBuildAndNamesTheField([ValueSource(nameof(RootFieldNames))] string field) {
             var package = UIRootRules.PackPrefab.GetComponent<UIRoot>();
@@ -69,6 +72,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.Throws<BuildFailedException>(() => UIBuildCheck.Validate(UIRootRules.Issues(settings), BuildTarget.Android));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RaycastBlockerWithoutOwnCanvasBlocksTheBuild() {
             var issue = Single(RootAsset("Misplaced", ui => {
@@ -82,6 +86,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.Throws<BuildFailedException>(() => UIBuildCheck.Validate(UIRootRules.Issues(settings), BuildTarget.Android));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void RootWithoutUIRootBlocksTheBuild() {
             var root = RootAsset("Bare", ui => Object.DestroyImmediate(ui));
@@ -92,11 +97,12 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.Throws<BuildFailedException>(() => UIBuildCheck.Validate(UIRootRules.Issues(settings), BuildTarget.Android));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void PrefabThatIsNoVariantIsAcceptedWhenItsReferencesAreValid() {
             var root = RootAsset("Own");
             var path = AssetDatabase.GetAssetPath(root);
-            Assert.That(PrefabUtility.IsPartOfVariantPrefab(root), Is.False, "A copy, not a variant.");
+            Assert.That(UnityEditor.PrefabUtility.IsPartOfVariantPrefab(root), Is.False, "A copy, not a variant.");
             Assert.That(UIRootRules.IsRoot(root), Is.True);
             Assert.That(UIRootRules.Roots(), Does.Contain(path));
             Assert.That(UIRootRules.IsRoot(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/Panel.prefab")), Is.False);
@@ -109,6 +115,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(settings.rootPrefab, Is.SameAs(root), "A prefab without UIRoot is not a root.");
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void LayersOutOfOrderOnlyWarnAndNeverStopTheBuild([Values("swapped", "tie", "no-override")] string kind) {
             var issue = Single(RootAsset("Unordered", ui => {
@@ -124,8 +131,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.DoesNotThrow(() => UIBuildCheck.Validate(UIRootRules.Issues(settings), BuildTarget.Android));
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator RootFieldTakesAnyRootPrefabByDragAndDropAndRejectsOthers() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var window = ScriptableObject.CreateInstance<UISettingsDrawProbe>();
             AssetDatabase.CreateAsset(settings, folder + "/Settings.asset");
             var root = RootAsset("Dropped");

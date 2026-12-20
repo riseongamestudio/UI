@@ -1,31 +1,38 @@
 {
-    "name": "RiseOn.UI.Tests",
-    "rootNamespace": "RiseOn.UI.Tests",
-    "references": [
-        "RiseOn.UI",
-        "UniTask",
-        "RiseOn.Core.UI",
-        "UnityEngine.UI",
-        "UnityEngine.TestRunner",
-        "Unity.InputSystem",
-        "RiseOn.UI.Editor",
-        "Unity.Addressables",
-        "Unity.Addressables.Editor",
-        "Unity.ResourceManager"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": true,
-    "precompiledReferences": [
-        "nunit.framework.dll"
-    ],
-    "autoReferenced": false,
-    "defineConstraints": [
-        "UNITY_INCLUDE_TESTS",
-        "ODIN_INSPECTOR_4_1",
-        "UNITY_EDITOR"
-    ],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "RiseOn.UI.Tests",
+  "rootNamespace": "RiseOn.UI.Tests",
+  "references": [
+    "RiseOn.TextEffect",
+    "RiseOn.UI",
+    "RiseOn.Transition",
+    "LitMotion",
+    "UniTask",
+    "RiseOn.Core.UI",
+    "UnityEngine.UI",
+    "UnityEngine.TestRunner",
+    "Unity.InputSystem",
+    "RiseOn.UI.Editor",
+    "Unity.Addressables",
+    "Unity.Addressables.Editor",
+    "Unity.ResourceManager",
+    "RiseOn.Serialization",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Sirenix.Serialization.dll",
+    "Sirenix.OdinInspector.Attributes.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "ODIN_INSPECTOR_4_1",
+    "UNITY_EDITOR"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

@@ -12,20 +12,23 @@ namespace RiseOn.UI.Editor {
     /// <summary>Only explicit actions modify the group identified by the catalog's persistent group GUID.</summary>
     internal static class UIAddressables {
         internal const string GroupName = "RiseOn UI";
+        internal static Func<string, string, string, string, bool> confirmMove;
         internal static AddressableAssetSettings Settings => AddressableAssetSettingsDefaultObject.Settings;
 
         private static string GroupGuid(AddressableAssetGroup group) {
             if (group == null) return null;
             // The SDK Guid getter assigns a GUID when empty. A read-only plan must not call it on malformed data.
             using var serialized = new SerializedObject(group);
-            return serialized.FindProperty("m_GUID").stringValue;
+            using var property = serialized.FindProperty("m_GUID");
+            return property.stringValue;
         }
 
         private static string GroupNameOf(AddressableAssetGroup group) {
             if (group == null) return null;
             // Name also writes a serialized field when empty; FindGroup(string) calls that getter too.
             using var serialized = new SerializedObject(group);
-            return serialized.FindProperty("m_GroupName").stringValue;
+            using var property = serialized.FindProperty("m_GroupName");
+            return property.stringValue;
         }
 
         private static AddressableAssetGroup FindGroup(AddressableAssetSettings config, string name) {
@@ -73,28 +76,53 @@ namespace RiseOn.UI.Editor {
         }
 
         internal static bool TryEntry(string guid, out EntryPlan resolved) {
-            resolved = null;
-            if (string.IsNullOrEmpty(guid) || !TryConfiguration(out var config)) return false;
-            var entries = config.groups.SelectMany(group => group.entries).ToArray();
-            var matches = entries.Where(entry => entry.guid == guid).ToArray();
-            if (matches.Length > 1) return false;
-            var path = AssetDatabase.GUIDToAssetPath(guid);
-            var candidate = matches.SingleOrDefault();
-            var implicitEntry = candidate == null;
-            if (implicitEntry) {
-                var folders = entries.Select(entry => (Entry: entry, Path: AssetDatabase.GUIDToAssetPath(entry.guid)))
-                    .Where(folder => AssetDatabase.IsValidFolder(folder.Path) && path.StartsWith(folder.Path + "/", StringComparison.Ordinal)).ToArray();
-                if (folders.GroupBy(folder => folder.Entry.guid).Any(group => group.Count() > 1)) return false;
-                foreach (var folder in folders) if (!UniqueOwner(config, folder.Entry)) return false;
-                candidate = folders.OrderByDescending(folder => folder.Path.Length).Select(folder => folder.Entry).FirstOrDefault();
-            }
-            if (candidate == null) return true;
-            if (!UniqueOwner(config, candidate)) return false;
-            resolved = new EntryPlan(candidate, path, implicitEntry);
-            return true;
+            return new EntryInventory(Settings).TryEntry(guid, out resolved);
+        }
 
-            static bool UniqueOwner(AddressableAssetSettings config, AddressableAssetEntry entry) {
-                return entry.parentGroup != null && config.groups.Count(group => GroupGuid(group) == GroupGuid(entry.parentGroup)) is 1;
+        private sealed class EntryInventory {
+            private readonly HashSet<AddressableAssetGroup> owners = new();
+            private readonly Dictionary<string, AddressableAssetEntry> exact = new(StringComparer.Ordinal);
+            private readonly HashSet<string> ambiguous = new(StringComparer.Ordinal);
+            private readonly Dictionary<string, AddressableAssetEntry> folders = new(StringComparer.Ordinal);
+            private readonly HashSet<string> ambiguousFolders = new(StringComparer.Ordinal);
+            internal bool Valid { get; }
+
+            internal EntryInventory(AddressableAssetSettings config) {
+                if (config == null) return;
+                var identities = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var group in config.groups) {
+                    var guid = GroupGuid(group);
+                    if (string.IsNullOrEmpty(guid) || string.IsNullOrEmpty(GroupNameOf(group)) || !identities.Add(guid)) return;
+                    owners.Add(group);
+                }
+                foreach (var group in owners) foreach (var entry in group.entries) {
+                    if (!exact.TryAdd(entry.guid, entry)) ambiguous.Add(entry.guid);
+                    var path = AssetDatabase.GUIDToAssetPath(entry.guid);
+                    if (AssetDatabase.IsValidFolder(path) && !folders.TryAdd(path, entry)) ambiguousFolders.Add(path);
+                }
+                Valid = true;
+            }
+
+            internal bool TryEntry(string guid, out EntryPlan resolved) {
+                resolved = null;
+                if (!Valid || string.IsNullOrEmpty(guid) || ambiguous.Contains(guid)) return false;
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var implicitEntry = !exact.TryGetValue(guid, out var candidate);
+                if (implicitEntry) {
+                    for (var slash = path.LastIndexOf('/'); slash >= 0; slash = path.LastIndexOf('/', slash - 1)) {
+                        var parent = path.Substring(0, slash);
+                        if (ambiguousFolders.Contains(parent)) return false;
+                        if (folders.TryGetValue(parent, out var folder)) {
+                            if (folder.parentGroup == null || !owners.Contains(folder.parentGroup)) return false;
+                            candidate ??= folder;
+                        }
+                        if (slash is 0) break;
+                    }
+                }
+                if (candidate == null) return true;
+                if (candidate.parentGroup == null || !owners.Contains(candidate.parentGroup)) return false;
+                resolved = new EntryPlan(candidate, path, implicitEntry);
+                return true;
             }
         }
 
@@ -195,7 +223,10 @@ namespace RiseOn.UI.Editor {
                 if (schema is ContentUpdateGroupSchema contentSchema) detachedContent = contentSchema;
                 plan.Touch(schema);
             }
-            if (config.IsPersisted) plan.Tree(config.GroupFolder);
+            if (group == null || bundled == null || content == null) {
+                plan.GuardGlobalSaves();
+                if (config.IsPersisted) plan.Tree(config.GroupFolder);
+            }
             plan.Touch(settings, config, group, bundled, content);
             return new GroupPlan { group = group, config = config, owner = settings, name = name, bundled = bundled, content = content, detachedBundled = detachedBundled, detachedContent = detachedContent };
         }
@@ -258,14 +289,15 @@ namespace RiseOn.UI.Editor {
             var destination = PlanGroup(settings, plan);
             if (destination == null) return;
             // Resolve every catalog entry AND every surplus entry before configuring schemas.
+            var entries = new EntryInventory(destination.config);
             var registered = new List<string>();
             foreach (var element in settings.catalog) {
-                if (UICatalogEditor.Panel(element.guid) == null || !TryEntry(element.guid, out var entry)) return;
+                if (UICatalogEditor.Panel(element.guid) == null || !entries.TryEntry(element.guid, out var entry)) return;
                 if (entry == null || !entry.IsSubAsset && entry.Group == destination.group) registered.Add(element.guid);
             }
             var surplus = destination.group == null ? Array.Empty<AddressableAssetEntry>() : destination.group.entries
                 .Where(entry => !settings.catalog.Any(element => element.guid == entry.guid)).ToArray();
-            foreach (var entry in surplus) if (!TryEntry(entry.guid, out var resolved) || resolved?.Entry != entry) return;
+            foreach (var entry in surplus) if (!entries.TryEntry(entry.guid, out var resolved) || resolved?.Entry != entry) return;
             plan.Change(() => {
                 var group = destination.Apply();
                 Record(destination.config, group);
@@ -281,26 +313,31 @@ namespace RiseOn.UI.Editor {
         }
 
         internal static IEnumerable<SettingsIssue> Issues(UISettings settings) {
-            if (Settings == null) {
+            var config = Settings;
+            if (config == null) {
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, "The UI resource configuration is missing. Create it before registering elements or building.", "Create configuration", () => CreateSettings(settings));
                 yield break;
             }
-            if (!TryConfiguration(out _)) {
-                yield return Issue(settings, "The resource configuration has missing, unnamed, or ambiguous groups. Resolve the conflicting group data before editing UI resources.");
+            var entries = new EntryInventory(config);
+            if (!entries.Valid) {
+                yield return ShowConfiguration(config, "The resource configuration has missing, unnamed, or ambiguous groups. Resolve the conflicting group data before editing UI resources.");
                 yield break;
             }
             var group = OwnedGroup(settings);
-            if (group == null && FindGroup(Settings, GroupName) != null) {
+            if (group == null && FindGroup(config, GroupName) != null) {
                 yield return new SettingsIssue(BuildTarget.NoTarget, true, "A group named RiseOn UI already exists and is not owned by this catalog. It will remain unchanged; create a separate pack group with a unique name.", "Create separate UI group", () => EnsureGroup(settings, true));
             } else if (group == null) {
                 yield return Issue(settings, "The owned UI resource group is missing or was deleted.");
             }
             var schema = group != null ? Schema<BundledAssetGroupSchema>(group) : null;
-            if (group != null && (schema == null || Schema<ContentUpdateGroupSchema>(group) == null || !schema.IncludeInBuild || !schema.IncludeAddressInCatalog || !schema.IncludeGUIDInCatalog || schema.BundleMode is not BundledAssetGroupSchema.BundlePackingMode.PackTogether))
+            if (AmbiguousSchemas(group))
+                yield return new SettingsIssue(BuildTarget.NoTarget, true, "The owned UI resource group has ambiguous schemas. Remove the conflicting schema rows before repairing.",
+                    "Show resource group", () => { if (group != null) { Selection.activeObject = group; EditorGUIUtility.PingObject(group); } });
+            else if (group != null && (schema == null || Schema<ContentUpdateGroupSchema>(group) == null || !schema.IncludeInBuild || !schema.IncludeAddressInCatalog || !schema.IncludeGUIDInCatalog || schema.BundleMode is not BundledAssetGroupSchema.BundlePackingMode.PackTogether))
                 yield return Issue(settings, "The owned UI resource group requires PackTogether, bundled/content-update schemas, IncludeInBuild, and address/GUID catalog entries.");
             foreach (var element in settings.catalog) {
-                if (!TryEntry(element.guid, out var entry)) {
-                    yield return Issue(settings, $"Resource entry for {element.typeName} is ambiguous. Remove the conflicting resource entries before repairing.");
+                if (!entries.TryEntry(element.guid, out var entry)) {
+                    yield return ShowConfiguration(config, $"Resource entry for {element.typeName} is ambiguous. Remove the conflicting resource entries before repairing.");
                     continue;
                 }
                 if (entry != null && (entry.IsSubAsset || entry.Group != group)) {
@@ -309,6 +346,14 @@ namespace RiseOn.UI.Editor {
                 } else if (entry == null || entry.Address != element.guid) yield return Issue(settings, $"Resource entry for {element.typeName} is missing or changed outside this page (address or group).");
             }
             if (group != null && group.entries.Any(entry => !settings.catalog.Any(element => element.guid == entry.guid))) yield return Issue(settings, "The owned UI resource group contains elements outside the UI catalog.");
+
+            static SettingsIssue ShowConfiguration(AddressableAssetSettings config, string message) {
+                return new SettingsIssue(BuildTarget.NoTarget, true, message, "Show resource configuration", () => {
+                    if (config == null) return;
+                    Selection.activeObject = config;
+                    EditorGUIUtility.PingObject(config);
+                });
+            }
 
             static void CreateSettings(UISettings settings) {
                 if (settings == null) return;
@@ -323,7 +368,7 @@ namespace RiseOn.UI.Editor {
                 var owner = GroupGuid(entry.Group);
                 var address = entry.Address;
                 var implicitEntry = entry.IsSubAsset;
-                if (!EditorUtility.DisplayDialog("Move UI resource entry", $"Move {entry.Path} from '{GroupNameOf(entry.Group)}' to the UI pack group and change its address from '{entry.Address}' to '{guid}'? This overrides folder membership and can change inherited labels and bundle placement. Existing game loads using its old address or bundle layout may break.", "Move entry", "Keep")) return;
+                if (!(confirmMove ?? EditorUtility.DisplayDialog)("Move UI resource entry", $"Move {entry.Path} from '{GroupNameOf(entry.Group)}' to the UI pack group and change its address from '{entry.Address}' to '{guid}'? This overrides folder membership and can change inherited labels and bundle placement. Existing game loads using its old address or bundle layout may break.", "Move entry", "Keep")) return;
                 if (!TryEntry(guid, out var current) || current == null || GroupGuid(current.Group) != owner || current.Address != address || current.IsSubAsset != implicitEntry) return;
                 MoveEntry(settings, guid);
             }
@@ -348,6 +393,7 @@ namespace RiseOn.UI.Editor {
             var defaultsPath = defaults != null ? AssetDatabase.GetAssetPath(defaults).Replace('\\', '/') : null;
             if (before.Any(path => path.Replace('\\', '/') != defaultsPath)) return null;
             var plan = new UIEditPlan("Create UI resource configuration");
+            plan.GuardGlobalSaves();
             plan.Tree(folder);
             plan.Files("ProjectSettings/EditorBuildSettings.asset");
             plan.Touch(settings, defaults);

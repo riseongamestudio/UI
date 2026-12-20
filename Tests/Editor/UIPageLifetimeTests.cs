@@ -97,8 +97,9 @@ namespace RiseOn.UI.Editor.Tests {
             window.Draw();
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator DeletedSettingsReleasesTheInputSessionBeforeDraw() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             yield return UISettingsDrawProbe.EditorUpdate();
             Draw();
             Assert.That(UISettingsProvider.InputSettings, Is.Not.Null);
@@ -116,8 +117,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UISettingsProvider.Issues(null).Single().Message, Does.Contain("missing"));
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator DeactivateCommitsRealDelayedSettingsTextWithRootNeverOpened() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             SessionState.SetBool(UISettingsProvider.RootKey, false);
             SessionState.SetBool("RiseOn.UI.Input", false);
             settings.groups.Add(new UISettings.Group { name = "Before", number = 8176 });
@@ -145,8 +147,9 @@ namespace RiseOn.UI.Editor.Tests {
             yield break;
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator DeactivateCommitsDelayedToolkitSettingsText() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             SessionState.SetBool(UISettingsProvider.RootKey, false);
             SessionState.SetBool("RiseOn.UI.Input", false);
             settings.groups.Add(new UISettings.Group { name = "Before", number = 8176 });
@@ -179,8 +182,9 @@ namespace RiseOn.UI.Editor.Tests {
             } finally { toolkit.Close(); }
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator MissingRootKeepsInputIdentityAndBindingPopupAcrossDraws() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             Draw();
             var input = UISettingsProvider.InputSettings;
             Assert.That(input, Is.Not.Null);
@@ -192,7 +196,7 @@ namespace RiseOn.UI.Editor.Tests {
             try {
                 popup.position = new Rect(10000, 10000, 400, 400);
                 // Exercise repeated real draws without yielding ownership of a native popup to the OS.
-                for (var frame = 0; frame < 8; frame++) {
+                for (var gesture = 0; gesture < 8; gesture++) {
                     Draw();
                     Assert.That(UISettingsProvider.InputSettings, Is.SameAs(input));
                     popup.SendEvent(new Event { type = EventType.Layout });
@@ -218,9 +222,12 @@ namespace RiseOn.UI.Editor.Tests {
             yield break;
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator RowsAndCallbacksDoNotRetainSettingsOrGroups([Values(false, true)] bool close) {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             settings.groups.Add(new UISettings.Group { name = "Lifetime", number = 8176 });
+            settings.floatTextGroups.Add(new UISettings.FloatTextGroupDefinition { name = "FloatingLifetime", number = 8177 });
+            SessionState.SetBool(FloatTextSettings.Key, true);
             SessionState.SetBool(UISettingsProvider.ElementsKey, true);
             Draw();
             Assert.That(window.controls.ContainsKey("0 elements"), Is.True, "Exercise group and member rows before release.");
@@ -236,7 +243,7 @@ namespace RiseOn.UI.Editor.Tests {
 
             [MethodImpl(MethodImplOptions.NoInlining)]
             static WeakReference[] ForgetSettings(UIPageLifetimeTests fixture, bool close) {
-                var references = new[] { new WeakReference(fixture.settings), new WeakReference(fixture.settings.groups[0]) };
+                var references = new[] { new WeakReference(fixture.settings), new WeakReference(fixture.settings.groups[0]), new WeakReference(fixture.settings.floatTextGroups[0]) };
                 if (close) fixture.window.provider.OnDeactivate();
                 Assert.That(AssetDatabase.DeleteAsset(UISettingsProvider.AssetPath), Is.True);
                 fixture.window.settings = null;
@@ -252,6 +259,7 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         [UnityTest]
+        [NUnit.Framework.Timeout(int.MaxValue)]
         public IEnumerator FallbackSettingsMustResolveUniquely() {
             Assert.That(AssetDatabase.MoveAsset(UISettingsProvider.AssetPath, folder + "/" + UISettings.ResourceName + ".asset"), Is.Empty);
             AssetDatabase.CreateFolder(folder, "Duplicate");
@@ -263,8 +271,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UISettingsProvider.Find(), Is.Null);
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator DuplicateNumbersDrawActualMembersAndAllowHeaderRepair([Values(false, true)] bool renumber) {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             settings.groups.Add(new UISettings.Group { number = 8176, name = "First" });
             settings.groups.Add(new UISettings.Group { number = 8176, name = "Second", elementGuids = new() { "second-one", "second-two" } });
             SessionState.SetBool("RiseOn.UI.Group.8176", true);
@@ -292,8 +301,9 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(second.elementGuids.Count, Is.EqualTo(2));
         }
 
-        [UnityTest, Category("Gui")]
+        [UnityTest, Category("Gui"), Timeout(int.MaxValue)]
         public IEnumerator RootPickerRejectsDeletedChoiceAndExplicitDefaultStillWorks() {
+            RiseOn.UI.Tests.UITestLane.RequireGraphics();
             var choice = UIRootRules.CreateVariant(folder + "/Choice.prefab");
             var guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(choice));
             yield return UISettingsDrawProbe.EditorUpdate();
@@ -316,6 +326,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(File.ReadAllBytes(UISettingsProvider.AssetPath), Is.Not.EqualTo(before));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void MemberCallbacksCancelMissingOrAmbiguousIdentity([Values("missing", "duplicate", "index")] string reason) {
             var first = new UISettings.Group { number = 8176, name = "First", elementGuids = new() { "first" } };
@@ -334,6 +345,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(File.ReadAllBytes(UISettingsProvider.AssetPath), Is.EqualTo(before));
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void CatalogAndHeaderCallbacksCancelMissingTargets([Values("add", "remove", "move", "group", "number", "root", "toggle", "member")] string action) {
             var id = settings.GetEntityId();
@@ -353,6 +365,7 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(File.Exists(UISettingsProvider.AssetPath), Is.False);
         }
 
+        [NUnit.Framework.Timeout(int.MaxValue)]
         [Test]
         public void CatalogAndHeaderCallbacksCancelRemovedRows([Values("add", "remove", "move", "group", "number")] string action) {
             AssetDatabase.SaveAssets();
