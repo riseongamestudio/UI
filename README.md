@@ -14,42 +14,46 @@
 
 ## Requirements
 
-Use Unity 6000.7.0f1 and import **Window > TextMeshPro > Import TMP Essential Resources**. The project creates its own EventSystem and Input System UI Input Module; the UI root does not create them.
-
-| Dependency | How to provide it | Purpose |
+| Dependency | Installation | Purpose |
 |---|---|---|
-| Odin Inspector | Manual Asset Store installation; license required | Inspector and authoring tools; every UI assembly is gated by `ODIN_INSPECTOR_4_1` |
-| UniTask 2.5.11 | Automatic through package.json/OpenUPM | Asynchronous element and session creation |
-| LitMotion 2.0.2 | Automatic through package.json/OpenUPM | Transition clock independent of timeScale |
-| TextEffect 1.0.14 | Automatic through package.json | Text styling, motion, playback and glyph effects |
-| Transition 2.0.3 | Automatic through package.json | Assigned Show and Supplied Cover/Swap/FloatText |
-| Serialization 5.0.13 | Automatic through package.json | Widget types, panel buttons, and HUD choices |
-| Core 8.0.21 | Automatic through package.json/RiseOn registry | Settings, search, and script refactoring |
-| Core UI 3.0.5 | Automatic through package.json/RiseOn registry | RaycastBlocker and layout helpers; `UnityEngine.UI.SafeArea` comes from uGUI 2.7.0 |
-| uGUI 2.7.0 | Automatic through package.json/Unity registry | Canvas, controls, and TMP |
-| Input System 6.7.0 | Automatic through package.json/Unity registry | Back and the project's input module |
-| Addressables 4.2.0 | Automatic through package.json/Unity registry | Catalog, preloads, and per-instance resources |
-| Scene 4.x | Separate optional installation | Scene module; UI does not add Scene to its dependency closure |
+| Unity 6000.7.0f1 or newer | Unity Hub | Editor and builds |
+| [Odin Inspector](https://odininspector.com) 4.1 | By hand from the Asset Store, before this package | Inspector and authoring tools |
+| `com.cysharp.unitask` | Automatic, OpenUPM registry | Async API |
+| `com.annulusgames.lit-motion` | Automatic, OpenUPM registry | Animation |
+| `com.riseon.transition` | Automatic, RiseOn registry | Show, cover, swap and float text effects |
+| `com.riseon.core` | Automatic, RiseOn registry | Settings, search, script refactoring |
+| `com.riseon.core.ui` | Automatic, RiseOn registry | RaycastBlocker and layout helpers |
+| `com.riseon.serialization` | Automatic, RiseOn registry | Widget types, panel buttons, HUD choices |
+| `com.unity.inputsystem` | Automatic, Unity registry | Back button and input module |
+| `com.unity.addressables` | Automatic, Unity registry | Catalog, preloads and instance assets |
+| `com.unity.ugui` | Automatic, Unity registry | Canvas, controls and TMP |
+| `com.riseon.texteffect` | Automatic, RiseOn registry | Text styles and glyph effects |
+| `com.riseon.scene` | Optional, add it yourself | Turns on the Scene module |
+| `com.riseon.debug` | Optional, add it yourself | Turns on the Debug module |
 
-Use the exact dependency versions declared in package.json. Scene and Debug modules activate only when their optional packages are installed. Build the source generator with Unity 6000.7.0f1's DotNetSdk Roslyn compiler; reusable tooling workflows remain pinned to f1e29294282e631523e2fdf76ae2eb377dcba9ce.
+Import **Window > TextMeshPro > Import TMP Essential Resources**. The project provides its own EventSystem and Input System UI Input Module.
 
 ## Installation
 
-Add the registries and package to `Packages/manifest.json`:
+Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep the registries and packages the project already has.
 
 <!-- riseon:self-install -->
 ```json
 {
   "scopedRegistries": [
-    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon", "com.google.firebase", "appsflyer-unity-plugin"] },
-    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "com.annulusgames", "com.google"] }
+    { "name": "RiseOn", "url": "https://upm.riseongamestudio.com", "scopes": ["com.riseon"] },
+    { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "com.annulusgames"] }
   ],
-  "dependencies": { "com.riseon.ui": "3.0.1" }
+  "dependencies": {
+    "com.riseon.ui": "3.0.1"
+  }
 }
 ```
 <!-- /riseon:self-install -->
 
-For Git installation, use **Add package from git URL** with `https://github.com/riseongamestudio/UI.git`. For local installation use `"com.riseon.ui": "file:D:/path/to/UI"`. Both still need dependency registries. There is no separate `com.riseon.ui.scene` package.
+Git: in Package Manager, choose **Add package from git URL** and enter `https://github.com/riseongamestudio/UI.git`. Keep the registries above: the dependencies come from them.
+
+Local: set the dependency to a `file:` path, `"com.riseon.ui": "file:D:/path/to/UI"`. Keep the registries above: the dependencies come from them.
 
 ## Overview
 

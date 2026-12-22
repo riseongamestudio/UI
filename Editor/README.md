@@ -16,7 +16,7 @@ The Scene section lives on this page. Without Scene, data remains visible but di
 
 ## Typed headless authoring
 
-Core 8.0.21 action discovery exposes these Editor-only action IDs:
+Core action discovery exposes these Editor-only action IDs:
 
 ```text
 ui.settings.create

@@ -1,6 +1,6 @@
 # Scene module
 
-The optional Scene module ships inside `com.riseon.ui`; it has no separate package or release. Installing `com.riseon.scene` 4.0.0 enables its runtime/Editor asmdef gates in major 4. UI does not declare a Scene dependency. An empty mapping leaves the module idle. Without Scene, the UI section remains visible but disabled and offers Install. UI draws its own `DrawSceneChoice`; the HUD bridge is optional and UI core does not reference Scene.
+The optional Scene module ships inside `com.riseon.ui`; it has no separate package or release. Installing `com.riseon.scene` enables its runtime and Editor assemblies. UI does not declare a Scene dependency. An empty mapping leaves the module idle. Without Scene, the UI section remains visible but disabled and offers Install. UI draws its own `DrawSceneChoice`; the HUD bridge is optional and UI core does not reference Scene.
 
 Each settings row stores a scene GUID, preload groups, and an optional `SerType<Hud>`. Missing groups remain until Remove missing group is explicitly chosen. Duplicate, disabled, or missing scenes and an unregistered HUD are blocking issues. None leaves the current HUD unchanged.
 

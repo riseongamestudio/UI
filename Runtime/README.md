@@ -22,4 +22,4 @@ UI uses only the Transition **Asset | Custom** field forms. UIElement has Assign
 
 Duplicate a transition asset into the project and assign it on a prefab variant. `Runtime/Transitions` contains Page slide, Popup fade/pop, Page cover fade/30%-left shift, HUD/Widget scale, Toast slide, BusyIndicator Fade/Slide/Scale, and FloatText Fade/Hold. `UISdk.InstantTransitions` applies endpoints immediately. There is no global animation theme or key.
 
-`UnityEngine.UI.SafeArea` from uGUI 2.7.0 belongs on full-screen content containers: the Page button area, Popup frame, and only the Top edge of HUD/Widget content. Backgrounds and dim surfaces stay outside the safe container. The Toast layer already handles safe area; do not inset the Toast prefab again.
+`UnityEngine.UI.SafeArea` from uGUI belongs on full-screen content containers: the Page button area, Popup frame, and only the Top edge of HUD/Widget content. Backgrounds and dim surfaces stay outside the safe container. The Toast layer already handles safe area; do not inset the Toast prefab again.
