@@ -8,6 +8,7 @@
     "RiseOn.UI.Scene.Tests",
     "RiseOn.Scene",
     "RiseOn.Scene.Core",
+    "RiseOn.Core",
     "RiseOn.Bootstrap.Testing.Editor",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",

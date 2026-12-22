@@ -12,10 +12,10 @@ namespace RiseOn.UI {
         internal ToastManager Toasts { get; private set; }
         internal BusyIndicatorManager BusyIndicators { get; private set; }
 
-        internal async UniTask<T> CreateNotificationAsync<T>(CancellationToken ct) where T : UIElement {
-            ct.ThrowIfCancellationRequested();
+        internal async UniTask<T> CreateNotificationAsync<T>(CancellationToken token) where T : UIElement {
+            token.ThrowIfCancellationRequested();
             if (stopped) throw new InvalidOperationException("This UI root has stopped.");
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, destroyCancellationToken);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, destroyCancellationToken);
             UIAssetLease lease = null;
             T clone = null;
             try {

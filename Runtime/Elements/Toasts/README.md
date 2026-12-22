@@ -2,7 +2,7 @@
 
 [Package overview](../../../README.md)
 
-The caller creates through `CreateToastAsync<T>()`, assigns content, and calls `Show(onTap, ct)`. SimpleToast has an optional Icon, Title, and Body limited to two lines. Sessions expose Shown, Hidden, and Result: Tapped, Swiped, TimedOut, Expired, Dropped, or Canceled. Hide ends presentation but retains the clone; Dispose finishes immediately and releases its lease.
+The caller creates through `CreateToastAsync<T>()`, assigns content, and calls `Show(onTap, token)`. SimpleToast has an optional Icon, Title, and Body limited to two lines. Sessions expose Shown, Hidden, and Result: Tapped, Swiped, TimedOut, Expired, Dropped, or Canceled. Hide ends presentation but retains the clone; Dispose finishes immediately and releases its lease.
 
 FIFO supports one active banner at the top of safe area, two previews, and up to five queued requests. Overflow drops the oldest queued request; waiting beyond 30 seconds yields Expired. Default display lasts five seconds after entrance; Display Seconds = 0 waits for interaction. Holding a pointer or blocking input pauses the active timer. Input blocking delays the next banner but does not pause queue expiry.
 

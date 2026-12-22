@@ -4,7 +4,7 @@
 
 A group is a potentially overlapping set of catalog prefabs for a use case. Create groups and select members in UI settings, then Apply to generate UIGroup. Numeric identities survive renaming; do not reuse a removed number for a different meaning. Preview/Refactor updates callers by symbol rather than arbitrary text replacement.
 
-`LoadGroupAsync(group, ct)` returns an IDisposable UIGroupHandle. It retains preloads until Dispose; each clone retains its own lease. Releasing a group while a panel remains alive does not destroy its texture or dependencies. Repeated handle Dispose is safe; cancellation before handoff reclaims the acquisition.
+`LoadGroupAsync(group, token)` returns an IDisposable UIGroupHandle. It retains preloads until Dispose; each clone retains its own lease. Releasing a group while a panel remains alive does not destroy its texture or dependencies. Repeated handle Dispose is safe; cancellation before handoff reclaims the acquisition.
 
 This example accepts a configured group value and uses the registered sample DemoPage:
 

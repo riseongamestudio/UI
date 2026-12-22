@@ -33,7 +33,7 @@ namespace RiseOn.UI {
             Slot = slot;
         }
 
-        public virtual ToastSession Show(Action onTap = null, CancellationToken ct = default) {
+        public virtual ToastSession Show(Action onTap = null, CancellationToken token = default) {
             if (disposed) throw new ObjectDisposedException(GetType().Name);
             if (owner == null) throw new InvalidOperationException("Create the toast before calling Show.");
             if (Session != null) return Session;
@@ -44,12 +44,12 @@ namespace RiseOn.UI {
             pressed.Clear();
             dragged = false;
             EnqueuedAt = owner.Now;
-            if (ct.IsCancellationRequested) {
+            if (token.IsCancellationRequested) {
                 End(ToastResult.Canceled, true);
                 return session;
             }
             try { owner.Enqueue(this); } catch { End(ToastResult.Canceled, true); throw; }
-            var registration = ct.Register(() => {
+            var registration = token.Register(() => {
                 // Cancellation may originate on a worker thread; all UI mutation runs on the player loop.
                 CancelAsync(this, session).Forget();
             });

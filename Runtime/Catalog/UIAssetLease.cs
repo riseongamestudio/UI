@@ -16,12 +16,12 @@ namespace RiseOn.UI {
         internal bool IsHandleValid => handle.IsValid();
         internal bool IsRetained => !released && handle.IsValid() && handle.IsDone && handle.Status is AsyncOperationStatus.Succeeded && handle.Result != null;
 
-        internal static async UniTask<UIAssetLease> LoadAsync(string guid, string typeName, string assemblyName, CancellationToken ct) {
-            ct.ThrowIfCancellationRequested();
+        internal static async UniTask<UIAssetLease> LoadAsync(string guid, string typeName, string assemblyName, CancellationToken token) {
+            token.ThrowIfCancellationRequested();
             var lease = new UIAssetLease { handle = Addressables.LoadAssetAsync<GameObject>(guid) };
             try {
-                await UniTask.WaitUntil(() => lease.handle.IsDone, cancellationToken: ct);
-                ct.ThrowIfCancellationRequested();
+                await UniTask.WaitUntil(() => lease.handle.IsDone, cancellationToken: token);
+                token.ThrowIfCancellationRequested();
                 if (lease.handle.Status is not AsyncOperationStatus.Succeeded || lease.Prefab == null)
                     throw new InvalidOperationException($"RiseOn.UI could not load element {guid}. Check Project Settings > RiseOn > UI.", lease.handle.OperationException);
                 UIElement panel = null;

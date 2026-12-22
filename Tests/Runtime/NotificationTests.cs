@@ -291,13 +291,13 @@ namespace RiseOn.UI.Tests {
         public IEnumerator CancelCurrentAndQueuedAndPreCanceledShowsCompleteTheirSessions() => UniTask.ToCoroutine(async () => {
             var first = Toast();
             using var activeCancellation = new CancellationTokenSource();
-            var active = first.Show(ct: activeCancellation.Token);
+            var active = first.Show(token: activeCancellation.Token);
             await Complete(active.Shown);
             using var queuedCancellation = new CancellationTokenSource();
-            var queued = Toast().Show(ct: queuedCancellation.Token);
+            var queued = Toast().Show(token: queuedCancellation.Token);
             queuedCancellation.Cancel();
             activeCancellation.Cancel();
-            var canceled = Toast().Show(ct: new CancellationToken(true));
+            var canceled = Toast().Show(token: new CancellationToken(true));
             foreach (var session in new[] { active, queued, canceled }) {
                 Assert.That(await session.Result, Is.EqualTo(ToastResult.Canceled));
                 Assert.That(await Complete(session.Hidden), Is.True);
@@ -438,7 +438,7 @@ namespace RiseOn.UI.Tests {
         public IEnumerator HideAllowsReuseAndOldCancellationCannotCloseTheNewSession() => UniTask.ToCoroutine(async () => {
             var toast = Toast();
             using var cancellation = new CancellationTokenSource();
-            var first = toast.Show(ct: cancellation.Token);
+            var first = toast.Show(token: cancellation.Token);
             await Complete(first.Shown);
             toast.Hide();
             await Complete(first.Hidden);
@@ -965,7 +965,7 @@ namespace RiseOn.UI.Tests {
             var active = Toast().Show();
             await Complete(active.Shown);
             using var cancellation = new CancellationTokenSource();
-            var canceled = Toast().Show(ct: cancellation.Token);
+            var canceled = Toast().Show(token: cancellation.Token);
             await UniTask.RunOnThreadPool(() => cancellation.Cancel());
             Assert.That(await canceled.Result, Is.EqualTo(ToastResult.Canceled));
             Assert.That(await Complete(canceled.Hidden), Is.True);

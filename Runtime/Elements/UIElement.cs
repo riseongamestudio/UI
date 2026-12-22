@@ -241,9 +241,9 @@ namespace RiseOn.UI {
             public UniTask<bool> Task => tcs.Task;
             public CancellationToken Token => cts.Token;
 
-            public TransitionOp(CancellationToken ct) {
+            public TransitionOp(CancellationToken token) {
                 tcs = new();
-                cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts = CancellationTokenSource.CreateLinkedTokenSource(token);
             }
 
             public bool IsSameAs(TransitionOp other) {

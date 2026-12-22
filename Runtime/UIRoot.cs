@@ -442,25 +442,25 @@ namespace RiseOn.UI {
             }
         }
 
-        internal async UniTask<TPanel> CreateAsync<TPanel>(CancellationToken ct) where TPanel : Component, IPanel {
+        internal async UniTask<TPanel> CreateAsync<TPanel>(CancellationToken token) where TPanel : Component, IPanel {
 
-            return (TPanel)await CreatePanelAsync(typeof(TPanel), ct);
+            return (TPanel)await CreatePanelAsync(typeof(TPanel), token);
 
         }
 
 
 
-        internal async UniTask<IPanel> CreatePanelAsync(Type type, CancellationToken ct) {
+        internal async UniTask<IPanel> CreatePanelAsync(Type type, CancellationToken token) {
 
             if (type is null || type.IsAbstract || !typeof(UIElement).IsAssignableFrom(type) || !typeof(IPanel).IsAssignableFrom(type))
 
                 throw new ArgumentException("Choose a concrete UIElement implementing IPanel.", nameof(type));
 
-            ct.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
 
             RequireActivePanel(this.panel);
 
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, destroyCancellationToken);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, destroyCancellationToken);
 
             UIAssetLease lease = null;
 

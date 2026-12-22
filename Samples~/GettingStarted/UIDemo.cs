@@ -67,7 +67,7 @@ namespace RiseOn.UI.Samples {
                 using (var toast = await UISdk.CreateToastAsync<SimpleToast>(destroyCancellationToken)) {
                     toast.Title = "Ready";
                     toast.Body = "Page, result, HUD, Widget, BusyIndicator and FloatText.";
-                    var session = toast.Show(ct: destroyCancellationToken);
+                    var session = toast.Show(token: destroyCancellationToken);
                     Require(await session.Shown, "Element entrance");
                     await ShowStageAsync(this, "toast");
                     var text = UISdk.ShowFloatText("+25", FloatTextPosition.Screen(new Vector2(Screen.width * .5f, Screen.height * .72f)), FloatText.Style, FloatTextLayer.High);

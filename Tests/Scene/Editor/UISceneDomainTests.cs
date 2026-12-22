@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using RiseOn.Scene;
 using RiseOn.UI.Editor;
@@ -60,12 +61,12 @@ namespace RiseOn.UI.Scene.Editor.Tests {
                     var effect = new GameObject("Domain reload transition").AddComponent<UISceneTestTransition>();
                     UnityEngine.Object.DontDestroyOnLoad(effect.gameObject);
                     var options = new SceneOptions { Transition = effect };
-                    var task = SceneSdk.Load(target, options);
-                    if (task.IsCompleted && task.Result.Outcome is SceneOutcome.AlreadyCurrent) task = SceneSdk.Reload(options);
+                    var task = SceneSdk.LoadAsync(target, options).AsTask();
+                    if (task.IsCompleted && task.Result.Code is SceneCode.AlreadyCurrent) task = SceneSdk.ReloadAsync(options).AsTask();
                     while (!task.IsCompleted) yield return null;
                     Assert.That(task.IsCompleted, Is.True, "Scene did not settle: " + SceneSdk.Snapshot.Phase);
-                    Assert.That(task.Result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), task.Result.Exception?.ToString());
-                    var accepted = UISceneOwnershipObservation.Capture().AssertOwners(1, 1, 0).AssertSettled(task.Result.Handle, 1);
+                    Assert.That(task.Result.Code, Is.EqualTo(SceneCode.Succeeded), task.Result.ToString());
+                    var accepted = UISceneOwnershipObservation.Capture().AssertOwners(1, 1, 0).AssertSettled(task.Result.Value, 1);
                     Assert.That(accepted.Root, Is.SameAs(startup.Root));
                     Assert.That(accepted.Catalog, Is.SameAs(startup.Catalog));
                     Assert.That(accepted.Registration, Is.SameAs(startup.Registration));

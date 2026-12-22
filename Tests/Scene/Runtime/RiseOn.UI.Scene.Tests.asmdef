@@ -8,6 +8,7 @@
     "RiseOn.UI.Editor",
     "RiseOn.Scene",
     "RiseOn.Scene.Core",
+    "RiseOn.Core",
     "RiseOn.Scene.Editor",
     "RiseOn.Bootstrap.Testing.Editor",
     "UniTask",

@@ -9,13 +9,13 @@ namespace RiseOn.UI {
     /// <summary>The entry point for creating panels, navigating, and blocking input.</summary>
     public static class UISdk {
         /// <summary>Creates a hidden, caller-owned Toast from the Elements catalog.</summary>
-        public static UniTask<TToast> CreateToastAsync<TToast>(CancellationToken ct = default) where TToast : Toast {
-            return UIRoot.Current.CreateNotificationAsync<TToast>(ct);
+        public static UniTask<TToast> CreateToastAsync<TToast>(CancellationToken token = default) where TToast : Toast {
+            return UIRoot.Current.CreateNotificationAsync<TToast>(token);
         }
 
         /// <summary>Creates a hidden, caller-owned BusyIndicator from the Elements catalog.</summary>
-        public static UniTask<TBusyIndicator> CreateBusyIndicatorAsync<TBusyIndicator>(CancellationToken ct = default) where TBusyIndicator : BusyIndicator {
-            return UIRoot.Current.CreateNotificationAsync<TBusyIndicator>(ct);
+        public static UniTask<TBusyIndicator> CreateBusyIndicatorAsync<TBusyIndicator>(CancellationToken token = default) where TBusyIndicator : BusyIndicator {
+            return UIRoot.Current.CreateNotificationAsync<TBusyIndicator>(token);
         }
 
         public static FloatTextHandle ShowFloatText(string text, FloatTextPosition position, FloatTextStyle style,
@@ -71,13 +71,13 @@ namespace RiseOn.UI {
         /// The caller owns the instance and must call Dispose when it is no longer needed.<br/>
         /// Cancellation throws OperationCanceledException and cleans up any created instance.
         /// </summary>
-        public static UniTask<TPanel> CreateAsync<TPanel>(CancellationToken ct = default) where TPanel : Component, IPanel {
-            return UIRoot.Current.CreateAsync<TPanel>(ct);
+        public static UniTask<TPanel> CreateAsync<TPanel>(CancellationToken token = default) where TPanel : Component, IPanel {
+            return UIRoot.Current.CreateAsync<TPanel>(token);
         }
 
         /// <summary>Preloads a use case's elements until this handle is disposed; live panels keep their own references.</summary>
-        public static UniTask<UIGroupHandle> LoadGroupAsync(UIGroup group, CancellationToken ct = default) {
-            return UIRoot.Current.Catalog.LoadGroupAsync(group, ct);
+        public static UniTask<UIGroupHandle> LoadGroupAsync(UIGroup group, CancellationToken token = default) {
+            return UIRoot.Current.Catalog.LoadGroupAsync(group, token);
         }
 
         /// <summary>Shows the package-owned HUD; repeated requests for the current type share its session.<br/>

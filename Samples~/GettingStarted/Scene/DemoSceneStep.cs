@@ -19,9 +19,9 @@ namespace RiseOn.UI.Samples.Scene {
 
             static async UniTask ChangeAsync(DemoSceneStep @this) {
                 await @this.Demo.Completion;
-                var result = await SceneSdk.Load(@this.Destination);
-                @this.Demo.Result.sceneChanged = result.Outcome is SceneOutcome.Succeeded;
-                if (!@this.Demo.Result.sceneChanged) @this.Demo.Result.error = result.Outcome + ": " + result.Reason;
+                var result = await SceneSdk.LoadAsync(@this.Destination, token: @this.destroyCancellationToken);
+                @this.Demo.Result.sceneChanged = result.Code is SceneCode.Succeeded;
+                if (!@this.Demo.Result.sceneChanged) @this.Demo.Result.error = result.ToString();
                 @this.Demo.Result.passed &= @this.Demo.Result.sceneChanged;
                 @this.Demo.SaveResult();
                 if (!@this.Demo.Result.sceneChanged) throw new InvalidOperationException(@this.Demo.Result.error);

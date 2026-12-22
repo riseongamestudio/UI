@@ -4,6 +4,7 @@
   "references": [
     "RiseOn.UI.Editor",
     "RiseOn.Scene.Core",
+    "RiseOn.Core",
     "RiseOn.Scene.Editor",
     "RiseOn.UI",
     "RiseOn.Serialization",

@@ -87,20 +87,13 @@ namespace RiseOn.UI.Scene.Tests {
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero, "Existing scenes must not cause implicit preloads.");
             transition = new GameObject("Test scene transition").AddComponent<UISceneTestTransition>();
             Object.DontDestroyOnLoad(transition.gameObject);
-            var load = await Finish(SceneSdk.Load(a, Options));
-            if (load.Outcome is SceneOutcome.AlreadyCurrent) load = await Finish(SceneSdk.Reload(Options));
-            Assert.That(load.Outcome, Is.EqualTo(SceneOutcome.Succeeded), load.Exception?.ToString() ?? load.Reason);
+            var load = await SceneSdk.LoadAsync(a, Options);
+            if (load.Code is SceneCode.AlreadyCurrent) load = await SceneSdk.ReloadAsync(Options);
+            Assert.That(load.Code, Is.EqualTo(SceneCode.Succeeded), load.ToString());
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1));
 
             static SceneId Id(string name) {
                 return new SceneId(AssetDatabase.AssetPathToGUID(UISceneFixtureSetup.Folder + "/" + name + ".unity"));
-            }
-
-            static async UniTask<SceneResult> Finish(Task<SceneResult> task) {
-                while (!task.IsCompleted) {
-                    await UniTask.NextFrame();
-                }
-                return await task;
             }
         });
 
@@ -133,16 +126,16 @@ namespace RiseOn.UI.Scene.Tests {
                 entered = true;
                 Assert.That(Object.FindObjectsByType<StubHud>(FindObjectsSortMode.None), Is.Empty, "HUD must wait until TransitionEnded.");
             };
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(entered, Is.True);
             await UniTask.WaitUntil(() => Object.FindObjectsByType<StubHud>(FindObjectsSortMode.None).Any());
             var hud = Object.FindObjectsByType<StubHud>(FindObjectsSortMode.None).Single();
             var session = UISdk.ShowHud<StubHud>();
             Assert.That(await session.Shown, Is.True);
             UISceneTestTransition.enter = null;
-            result = await SceneSdk.Load(c, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            result = await SceneSdk.LoadAsync(c, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero, "C has no preload mapping, so B's group, including the HUD prefab, was released.");
             Assert.That(hud != null && hud.gameObject.activeInHierarchy, Is.True);
             Assert.That(Object.FindObjectsByType<StubHud>(FindObjectsSortMode.None).Single(), Is.SameAs(hud));
@@ -153,9 +146,9 @@ namespace RiseOn.UI.Scene.Tests {
         public IEnumerator FailedSceneWithConfiguredHudShowsNothing() => UniTask.ToCoroutine(async () => {
             ConfigureHud();
             UISceneTestTransition.exit = _ => throw new InvalidOperationException("HUD destination rejected");
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Failed));
-            Assert.That(result.Exception.ToString(), Does.Contain("HUD destination rejected"));
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Failed));
+            Assert.That(result.Error.Exception.ToString(), Does.Contain("HUD destination rejected"));
             await UniTask.NextFrame();
             Assert.That(Object.FindObjectsByType<StubHud>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty);
         });
@@ -197,8 +190,8 @@ namespace RiseOn.UI.Scene.Tests {
                 sourceReleased = !context.SourceHandle.IsLoaded && UISceneLeaseObservation.RetainedAssets() is 1;
                 blockedAtEnter = UISdk.IsInputBlocked;
             };
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(activationGroups, Is.EqualTo(2));
             Assert.That(hiddenPhase, Is.EqualTo(ScenePhase.Covered), "Hidden must run inside the real Covered hook, before any asynchronous scene preparation or activation.");
             Assert.That(activationHidden, Is.True, "Covered must finish hiding synchronously.");
@@ -214,29 +207,29 @@ namespace RiseOn.UI.Scene.Tests {
             var prepared = 0;
             SceneContext operation = null;
             UISceneTestTransition.exit = context => { operation = context; prepared = UISceneLeaseObservation.RetainedAssets(); };
-            var result = await SceneSdk.Reload(Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.ReloadAsync(Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(prepared, Is.EqualTo(1), "Reload retains the same first asset while old and new scene instances overlap.");
-            Assert.That(result.Handle.Id, Is.EqualTo(old.Id));
-            Assert.That(result.Handle.Value, Is.Not.EqualTo(old.Value));
+            Assert.That(result.Value.Id, Is.EqualTo(old.Id));
+            Assert.That(result.Value.Value, Is.Not.EqualTo(old.Value));
             Assert.That(old.IsLoaded, Is.False);
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1));
             UISceneModule.Unloaded(operation, old);
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1), "A repeated old-source notification cannot release the reloaded instance.");
-            result = await SceneSdk.Load(c, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            result = await SceneSdk.LoadAsync(c, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero, "Leaving the reloaded scene must invalidate its released prefab handle.");
         });
 
         [UnityTest, Timeout(int.MaxValue), Order(0)]
         public IEnumerator AdditiveLoadAndExplicitUnloadRetainOnlyTheirExactSceneGroups() => UniTask.ToCoroutine(async () => {
             var current = SceneSdk.Current;
-            var result = await SceneSdk.LoadAdditive(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.LoadAdditiveAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(SceneSdk.Current, Is.EqualTo(current));
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(2));
-            result = await SceneSdk.Unload(result.Handle, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            result = await SceneSdk.UnloadAsync(result.Value, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1));
             Assert.That(current.IsLoaded, Is.True);
             Assert.That(UISdk.IsInputBlocked, Is.False);
@@ -254,8 +247,8 @@ namespace RiseOn.UI.Scene.Tests {
                 Assert.That(context.SourceHandle.IsLoaded, Is.True);
                 Assert.That(UISdk.IsInputBlocked, Is.True);
             };
-            var result = await SceneSdk.Load(c, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.LoadAsync(c, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(session.Result.Status, Is.EqualTo(UniTaskStatus.Pending));
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero);
             Assert.That(UISdk.IsInputBlocked, Is.False);
@@ -265,9 +258,9 @@ namespace RiseOn.UI.Scene.Tests {
         public IEnumerator PrepareErrorReleasesEarlierGroupAcquisitionsAndTheInputLease() => UniTask.ToCoroutine(async () => {
             settings.scenePreloads[1].groups.Add((UIGroup)997);
             UIRoot.OverrideForTests(settings);
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Failed));
-            Assert.That(result.Exception.ToString(), Does.Contain("997"));
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Failed));
+            Assert.That(result.Error.Exception.ToString(), Does.Contain("997"));
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero);
             Assert.That(UISdk.IsInputBlocked, Is.False);
             Assert.That(SceneSdk.Current.Id, Is.EqualTo(a));
@@ -287,9 +280,9 @@ namespace RiseOn.UI.Scene.Tests {
         [UnityTest, Timeout(int.MaxValue), Order(0)]
         public IEnumerator FailureAfterPrepareReleasesUnacceptedDestinationAndKeepsTheSource() => UniTask.ToCoroutine(async () => {
             UISceneTestTransition.exit = _ => throw new InvalidOperationException("Exit failed after Prepare");
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Failed));
-            Assert.That(result.Exception.ToString(), Does.Contain("Exit failed after Prepare"));
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Failed));
+            Assert.That(result.Error.Exception.ToString(), Does.Contain("Exit failed after Prepare"));
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1));
             Assert.That(SceneSdk.Current.Id, Is.EqualTo(a));
             Assert.That(UISdk.IsInputBlocked, Is.False);
@@ -299,8 +292,10 @@ namespace RiseOn.UI.Scene.Tests {
         public IEnumerator CancelAfterPrepareRollsBackDestinationWhilePreservingSourceLease() => UniTask.ToCoroutine(async () => {
             using var cancellation = new CancellationTokenSource();
             UISceneTestTransition.exit = _ => cancellation.Cancel();
-            var result = await SceneSdk.Load(b, Options, cancellation.Token);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Canceled), result.Exception?.ToString());
+            var canceled = false;
+            try { await SceneSdk.LoadAsync(b, Options, cancellation.Token); }
+            catch (OperationCanceledException) { canceled = true; }
+            Assert.That(canceled, Is.True, "A cancellation before the change is committed throws.");
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1));
             Assert.That(UISdk.IsInputBlocked, Is.False);
         });
@@ -322,14 +317,14 @@ namespace RiseOn.UI.Scene.Tests {
                 Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(before));
                 checkedRollback = true;
             };
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(checkedRollback, Is.True);
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(2));
             Assert.That(UISdk.IsInputBlocked, Is.False);
             UISceneTestTransition.exitAsync = null;
-            result = await SceneSdk.Load(c, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            result = await SceneSdk.LoadAsync(c, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero, "A canceled Prepare must not leave an extra reference after accepted scene leases release.");
         });
 
@@ -339,10 +334,10 @@ namespace RiseOn.UI.Scene.Tests {
             UISdk.InputBlockedChanged += Listener;
             UISceneTestTransition.exit = _ => throw new InvalidOperationException("Exit failed");
             try {
-                var result = await SceneSdk.Load(b, Options);
-                Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Failed));
-                Assert.That(result.Exception, Is.InstanceOf<AggregateException>());
-                Assert.That(result.Exception.ToString(), Does.Contain("Input observer failed").And.Contain("Exit failed"));
+                var result = await SceneSdk.LoadAsync(b, Options);
+                Assert.That(result.Code, Is.EqualTo(SceneCode.Failed));
+                Assert.That(result.Error.Exception, Is.InstanceOf<AggregateException>());
+                Assert.That(result.Error.Exception.ToString(), Does.Contain("Input observer failed").And.Contain("Exit failed"));
                 Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1));
                 Assert.That(UISdk.IsInputBlocked, Is.False);
             } finally { UISdk.InputBlockedChanged -= Listener; }
@@ -367,8 +362,8 @@ namespace RiseOn.UI.Scene.Tests {
             popup = await UISdk.CreateAsync<UISceneTestPopup>();
             var session = popup.Open(instant: true);
             UISceneTestTransition.exit = _ => Assert.That(UISdk.IsInputBlocked, Is.False);
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Succeeded), result.Exception?.ToString());
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Succeeded), result.ToString());
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.Zero);
             Assert.That(session.Result.Status, Is.EqualTo(UniTaskStatus.Pending));
             Assert.That(UISdk.IsInputBlocked, Is.False);
@@ -378,11 +373,11 @@ namespace RiseOn.UI.Scene.Tests {
         public IEnumerator FailureAfterActivationRetainsTheLoadedDestinationAndStillReleasesInput() => UniTask.ToCoroutine(async () => {
             ConfigureHud();
             UISceneTestTransition.enter = _ => throw new InvalidOperationException("Destination presentation failed");
-            var result = await SceneSdk.Load(b, Options);
-            Assert.That(result.Outcome, Is.EqualTo(SceneOutcome.Failed));
-            Assert.That(result.Exception.ToString(), Does.Contain("Destination presentation failed"));
-            Assert.That(result.Handle.IsLoaded, Is.True);
-            Assert.That(result.Handle.Id, Is.EqualTo(b));
+            var result = await SceneSdk.LoadAsync(b, Options);
+            Assert.That(result.Code, Is.EqualTo(SceneCode.Failed));
+            Assert.That(result.Error.Exception.ToString(), Does.Contain("Destination presentation failed"));
+            Assert.That(SceneSdk.Snapshot.TargetHandle.IsLoaded, Is.True);
+            Assert.That(SceneSdk.Snapshot.TargetHandle.Id, Is.EqualTo(b));
             Assert.That(Object.FindObjectsByType<StubHud>(FindObjectsInactive.Include, FindObjectsSortMode.None), Is.Empty, "An activated destination with a failed presentation must not show its HUD.");
             Assert.That(UISceneLeaseObservation.RetainedAssets(), Is.EqualTo(1), "A destination that remains loaded still owns its preload handles.");
             Assert.That(UISdk.IsInputBlocked, Is.False);

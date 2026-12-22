@@ -49,19 +49,19 @@ namespace RiseOn.UI {
             lifetime = new CancellationTokenSource();
         }
 
-        internal async UniTask<UIAssetLease> LoadElementAsync(Type type, CancellationToken ct) {
+        internal async UniTask<UIAssetLease> LoadElementAsync(Type type, CancellationToken token) {
             if (stopped) throw new ObjectDisposedException(nameof(UIResources));
             if (!catalog.TryGetValue((type.FullName, type.Assembly.GetName().Name), out var guid))
                 throw new InvalidOperationException($"No prefab registered for {type.FullName}. Register it in Project Settings > RiseOn > UI (Resources/{UISettings.ResourceName}).");
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
             return await UIAssetLease.LoadAsync(guid, elements[guid].Type, elements[guid].Assembly, linked.Token);
         }
 
-        internal async UniTask<UIGroupHandle> LoadGroupAsync(UIGroup group, CancellationToken ct) {
-            ct.ThrowIfCancellationRequested();
+        internal async UniTask<UIGroupHandle> LoadGroupAsync(UIGroup group, CancellationToken token) {
+            token.ThrowIfCancellationRequested();
             if (stopped) throw new ObjectDisposedException(nameof(UIResources));
             if (!groups.TryGetValue((int)group, out var guids)) throw new InvalidOperationException($"UI group {group} ({(int)group}) is not registered. Check Project Settings > RiseOn > UI.");
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, lifetime.Token);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
             var leases = new List<UIAssetLease>(guids.Length);
             try {
                 foreach (var guid in guids) leases.Add(await UIAssetLease.LoadAsync(guid, elements[guid].Type, elements[guid].Assembly, linked.Token));

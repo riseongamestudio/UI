@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
 using System.Threading;
-using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
+using RiseOn.Core;
 using RiseOn.Scene;
 using UnityEngine;
 
@@ -76,7 +77,7 @@ namespace RiseOn.UI.Scene {
             operation.input = UISdk.BlockInput();
         }
 
-        internal static async Task Prepare(SceneContext context, CancellationToken token, IProgress<float> progress) {
+        internal static async UniTask Prepare(SceneContext context, CancellationToken token, IProgress<float> progress) {
             if (!operations.TryGetValue(context.OperationId, out var operation)) return;
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, operation.lifetime.Token);
             var acquired = new List<UIGroupHandle>();
@@ -112,11 +113,11 @@ namespace RiseOn.UI.Scene {
             Throw(errors);
         }
 
-        private static void Ended(SceneContext context, SceneResult result) {
+        private static void Ended(SceneContext context, Result<SceneHandle, SceneCode> result) {
             if (!operations.Remove(context.OperationId, out var operation)) return;
             var errors = new List<Exception>();
             try {
-                // Failure can leave an activated destination loaded. Result.Handle may instead name Current.
+                // Failure can leave an activated destination loaded. the result does not name it.
                 var target = context.TargetHandle;
                 if (context.Operation is not SceneOperation.Unload && target.IsLoaded) {
                     if (!scenes.TryGetValue(target.Value, out var groups)) scenes.Add(target.Value, groups = new List<UIGroupHandle>());
@@ -131,7 +132,7 @@ namespace RiseOn.UI.Scene {
                 catch (Exception error) { errors.Add(error); }
             }
             Throw(errors);
-            if (result.Outcome is SceneOutcome.Succeeded && context.Operation is not SceneOperation.Unload && context.TargetHandle.IsLoaded) {
+            if (result.Code is SceneCode.Succeeded && context.Operation is not SceneOperation.Unload && context.TargetHandle.IsLoaded) {
                 foreach (var row in UIRoot.Current.ScenePreloads) {
                     if (row.sceneGuid != context.Target.Guid || row.hud.Type is not { } type) continue;
                     UIRoot.Current.ShowHud(type, HudSwitch.Sequential);

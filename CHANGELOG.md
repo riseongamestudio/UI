@@ -2,6 +2,11 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [Unreleased]
+
+- **Breaking:** the `ct` parameters are named `token`.
+- The Scene module, its sample and its tests use the UniTask and `Result<SceneHandle, SceneCode>` API of RiseOn Scene.
+
 ## [3.0.1] - 2026-12-20
 
 - Add typed headless creation, settings persistence, resource preparation and catalog preview/generation through the official UI transactions.

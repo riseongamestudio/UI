@@ -5,6 +5,7 @@
     "RiseOn.UI.Samples",
     "RiseOn.Scene",
     "RiseOn.Scene.Core",
+    "RiseOn.Core",
     "UniTask",
     "UnityEngine.UI"
   ],
