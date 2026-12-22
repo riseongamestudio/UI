@@ -13,7 +13,8 @@ namespace RiseOn.UI.Editor {
     internal static class UIAddressables {
         internal const string GroupName = "RiseOn UI";
         internal static Func<string, string, string, string, bool> confirmMove;
-        internal static AddressableAssetSettings Settings => AddressableAssetSettingsDefaultObject.Settings;
+        // Reading missing settings makes Addressables log an error.
+        internal static AddressableAssetSettings Settings => AddressableAssetSettingsDefaultObject.SettingsExists ? AddressableAssetSettingsDefaultObject.Settings : null;
 
         private static string GroupGuid(AddressableAssetGroup group) {
             if (group == null) return null;

@@ -1630,7 +1630,7 @@ namespace RiseOn.UI.Editor.Tests {
             var previous = UISettingsProvider.Find();
             var previousPath = previous != null ? AssetDatabase.GetAssetPath(previous) : null;
             var original = folder + "/Displayed.asset";
-            Assert.That(AssetDatabase.LoadAssetAtPath<UISettings>(UISettingsProvider.AssetPath), Is.Null);
+            if (AssetDatabase.LoadAssetAtPath<UISettings>(UISettingsProvider.AssetPath) != null) Assert.Ignore("Run in a project without UI settings.");
             AssetDatabase.CreateAsset(settings, original);
             var sentinel = new GameObject("Before move sentinel");
             Undo.ClearAll();
