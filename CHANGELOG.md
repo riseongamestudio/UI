@@ -2,7 +2,7 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
-## [Unreleased]
+## [4.0.0] - 2026-12-23
 
 - **Breaking:** the settings field "Root > Prefab" is now "Custom Root View" (`customRootView`); assign it again. Empty shows "Built-in view".
 - **Breaking:** the `ct` parameters are named `token`.
