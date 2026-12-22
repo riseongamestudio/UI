@@ -32,7 +32,7 @@ namespace RiseOn.UI.Scene.Tests {
         public override bool IsCovered => covered;
         public override bool SupportsUnloadFirst => Kind is SceneTransitionKind.Cover;
 
-        public override async Task ExitAsync(SceneContext context, CancellationToken token) {
+        public override async Task CoverAsync(SceneContext context, CancellationToken token) {
             exit?.Invoke(context);
             if (exitAsync != null) await exitAsync(context);
             if (gate != null) await gate.Task;
@@ -40,7 +40,7 @@ namespace RiseOn.UI.Scene.Tests {
             covered = true;
         }
 
-        public override Task EnterAsync(SceneContext context, CancellationToken token) {
+        public override Task RevealAsync(SceneContext context, CancellationToken token) {
             enter?.Invoke(context);
             return Task.CompletedTask;
         }
