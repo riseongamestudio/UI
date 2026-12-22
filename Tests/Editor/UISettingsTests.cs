@@ -179,7 +179,7 @@ namespace RiseOn.UI.Editor.Tests {
         public void CanvasModeOfTheAssignedRootIsBlocking() {
             var root = Object.Instantiate(UIRootRules.PackPrefab);
             try {
-                settings.rootPrefab = root;
+                settings.customRootView = root;
                 Assert.That(UIRootRules.Issues(settings), Is.Empty);
                 using var canvas = new SerializedObject(root.GetComponent<Canvas>());
                 using var propertyHandle2 = canvas.FindProperty("m_RenderMode");
@@ -195,7 +195,7 @@ namespace RiseOn.UI.Editor.Tests {
         public void NonOverlaySerializedCanvasModesBlockBuild(RenderMode mode) {
             var root = Object.Instantiate(UIRootRules.PackPrefab);
             try {
-                settings.rootPrefab = root;
+                settings.customRootView = root;
                 using var canvas = new SerializedObject(root.GetComponent<Canvas>());
                 using var propertyHandle3 = canvas.FindProperty("m_RenderMode");
                 propertyHandle3.intValue = (int)mode;
@@ -537,16 +537,16 @@ namespace RiseOn.UI.Editor.Tests {
                 window.Show();
                 yield return UISettingsDrawProbe.EditorUpdate();
                 Draw(window);
-                Assert.That(window.controls.ContainsKey("Package default"), Is.True);
+                Assert.That(window.controls.ContainsKey("Built-in view"), Is.True);
                 AssertNoRootEditor(window);
                 Assert.That(UIRootRules.Issues(settings).Any(issue => issue.Message.Contains("missing")), Is.False);
 
-                settings.rootPrefab = UIRootRules.CreateVariant(folder + "/Root.prefab");
+                settings.customRootView = UIRootRules.CreateVariant(folder + "/Root.prefab");
                 EditorUtility.SetDirty(settings);
                 AssetDatabase.SaveAssets();
                 yield return UISettingsDrawProbe.EditorUpdate();
                 Draw(window);
-                Assert.That(window.controls.ContainsKey("Package default"), Is.False);
+                Assert.That(window.controls.ContainsKey("Built-in view"), Is.False);
                 AssertNoRootEditor(window);
 
                 AssetDatabase.DeleteAsset(folder + "/Root.prefab");
@@ -555,7 +555,7 @@ namespace RiseOn.UI.Editor.Tests {
                 Draw(window);
                 Assert.That(UIRootRules.Missing(settings), Is.True);
                 Assert.That(window.controls.ContainsKey("Missing (GameObject)"), Is.True);
-                Assert.That(window.controls.ContainsKey("Package default"), Is.False);
+                Assert.That(window.controls.ContainsKey("Built-in view"), Is.False);
                 AssertNoRootEditor(window);
                 Assert.That(UIRootRules.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("assigned root prefab is missing")), Is.True);
             } finally { window.Close(); }
@@ -1229,7 +1229,7 @@ namespace RiseOn.UI.Editor.Tests {
         public void InactiveLayersAndAncestorsBlockBuild() {
             var root = Object.Instantiate(UIRootRules.PackPrefab);
             try {
-                settings.rootPrefab = root;
+                settings.customRootView = root;
                 var panel = root.GetComponent<UIRoot>().panel;
                 foreach (var inactive in new[] { panel.gameObject, panel.transform.parent.gameObject, root }.Distinct()) {
                     inactive.SetActive(false);

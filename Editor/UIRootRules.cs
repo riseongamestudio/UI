@@ -50,11 +50,11 @@ namespace RiseOn.UI.Editor {
 
             if (settings == null) return true;
 
-            if (settings.rootPrefab != null) return false;
+            if (settings.customRootView != null) return false;
 
             using var asset = new SerializedObject(settings);
 
-            using var property = asset.FindProperty(nameof(UISettings.rootPrefab));
+            using var property = asset.FindProperty(nameof(UISettings.customRootView));
 
 
             return property.objectReferenceEntityIdValue != default;
@@ -66,7 +66,7 @@ namespace RiseOn.UI.Editor {
 
         internal static GameObject Source(UISettings settings) {
 
-            return Missing(settings) ? null : settings.rootPrefab != null ? settings.rootPrefab : PackPrefab;
+            return Missing(settings) ? null : settings.customRootView != null ? settings.customRootView : PackPrefab;
 
         }
 

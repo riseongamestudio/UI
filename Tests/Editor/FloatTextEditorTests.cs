@@ -425,14 +425,14 @@ namespace RiseOn.UI.Editor.Tests {
                     contents.GetComponent<UIRoot>().floatTextShow.Asset = gameAsset;
                     UnityEditor.PrefabUtility.SaveAsPrefabAsset(contents, AssetDatabase.GetAssetPath(variant));
                 } finally { UnityEditor.PrefabUtility.UnloadPrefabContents(contents); }
-                settings.rootPrefab = variant;
+                settings.customRootView = variant;
                 EditorUtility.SetDirty(settings);
                 var style = new FloatTextStyle();
                 style.EnsureDefaults();
                 Assert.That(style.show.Asset, Is.SameAs(gameAsset));
                 Assert.That(UIRootRules.PackPrefab.GetComponent<UIRoot>().floatTextShow.Asset, Is.Not.SameAs(gameAsset));
             } finally {
-                settings.rootPrefab = null;
+                settings.customRootView = null;
                 AssetDatabase.DeleteAsset(folder);
             }
         }

@@ -44,7 +44,7 @@ namespace RiseOn.UI {
         }
 
         [SerializeField] internal string resourceGroupGuid;
-        [SerializeField] internal GameObject rootPrefab;
+        [SerializeField] internal GameObject customRootView;
         [SerializeField] internal List<Element> catalog = new();
         [SerializeField] internal List<Group> groups = new();
         [SerializeField] internal List<ScenePreload> scenePreloads = new();

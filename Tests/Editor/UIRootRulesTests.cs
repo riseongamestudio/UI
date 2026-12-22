@@ -38,7 +38,7 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         private SettingsIssue Single(GameObject root) {
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             return UIRootRules.Issues(settings).Single();
         }
 
@@ -107,12 +107,12 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(UIRootRules.Roots(), Does.Contain(path));
             Assert.That(UIRootRules.IsRoot(AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/Panel.prefab")), Is.False);
             Assert.That(UIRootRules.Roots(), Does.Not.Contain(folder + "/Panel.prefab"));
-            settings.rootPrefab = null;
+            settings.customRootView = null;
             UISettingsProvider.SelectRoot(settings.GetEntityId(), AssetDatabase.AssetPathToGUID(path));
-            Assert.That(settings.rootPrefab, Is.SameAs(root));
+            Assert.That(settings.customRootView, Is.SameAs(root));
             Assert.That(UIRootRules.Issues(settings), Is.Empty);
             UISettingsProvider.SelectRoot(settings.GetEntityId(), AssetDatabase.AssetPathToGUID(folder + "/Panel.prefab"));
-            Assert.That(settings.rootPrefab, Is.SameAs(root), "A prefab without UIRoot is not a root.");
+            Assert.That(settings.customRootView, Is.SameAs(root), "A prefab without UIRoot is not a root.");
         }
 
         [NUnit.Framework.Timeout(int.MaxValue)]
@@ -145,14 +145,14 @@ namespace RiseOn.UI.Editor.Tests {
                 window.Show();
                 yield return UISettingsDrawProbe.EditorUpdate();
                 Draw(window);
-                var field = window.controls["Package default"].Rect;
+                var field = window.controls["Built-in view"].Rect;
                 var point = field.center + window.contentOffset;
                 Assert.That(Drop(window, point, EventType.DragUpdated, panel), Is.EqualTo(DragAndDropVisualMode.Rejected));
                 Assert.That(Drop(window, point, EventType.DragPerform, panel), Is.EqualTo(DragAndDropVisualMode.Rejected));
-                Assert.That(settings.rootPrefab, Is.Null);
+                Assert.That(settings.customRootView, Is.Null);
                 Assert.That(Drop(window, point, EventType.DragUpdated, root), Is.EqualTo(DragAndDropVisualMode.Link));
                 Drop(window, point, EventType.DragPerform, root);
-                Assert.That(settings.rootPrefab, Is.SameAs(root));
+                Assert.That(settings.customRootView, Is.SameAs(root));
             } finally { window.Close(); }
 
             static void Draw(UISettingsDrawProbe window) {

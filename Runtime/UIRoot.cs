@@ -305,7 +305,7 @@ namespace RiseOn.UI {
 
         private static void CreateRoot(UISettings settings) {
 
-            var prefab = settings.rootPrefab;
+            var prefab = settings.customRootView;
 
             if (prefab != null && !IsValid(prefab)) prefab = null;
 

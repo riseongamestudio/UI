@@ -610,7 +610,7 @@ namespace RiseOn.UI.Editor {
 
                 var settingsId = settings.GetEntityId();
 
-                using var section = Section.Foldout(RootKey, "Root", "The prefab the game builds its UI from; empty is the package default. Edit it in Prefab Mode.");
+                using var section = Section.Foldout(RootKey, "Root", "The prefab the game builds its UI from; empty uses the built-in view. Edit it in Prefab Mode.");
 
                 Observe("Root", GUILayoutUtility.GetLastRect());
 
@@ -618,7 +618,7 @@ namespace RiseOn.UI.Editor {
 
                 var line = EditorGUILayout.GetControlRect();
 
-                var value = EditorGUI.PrefixLabel(line, new GUIContent("Prefab"));
+                var value = EditorGUI.PrefixLabel(line, new GUIContent("Custom Root View"));
 
                 const float CreateWidth = 104;
 
@@ -632,7 +632,7 @@ namespace RiseOn.UI.Editor {
 
                 }
 
-                ObjectField(field, settings.rootPrefab, UIRootRules.Missing(settings) ? "Missing (GameObject)" : "Default", rect => PickRoot(rect, settingsId));
+                ObjectField(field, settings.customRootView, UIRootRules.Missing(settings) ? "Missing (GameObject)" : "Built-in view", rect => PickRoot(rect, settingsId));
 
                 Observe("Root prefab", field);
 
@@ -662,7 +662,7 @@ namespace RiseOn.UI.Editor {
 
                     if (current == null) return;
 
-                    var choices = new List<SearchChoice<string>> { new("Package default", "") };
+                    var choices = new List<SearchChoice<string>> { new("Built-in view", "") };
 
                     choices.AddRange(UIRootRules.Roots().Select(RootChoice));
 
@@ -670,7 +670,7 @@ namespace RiseOn.UI.Editor {
 
                         if (epoch == pageEpoch) SelectRoot(settingsId, guid);
 
-                    }, selected: AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(current.rootPrefab)));
+                    }, selected: AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(current.customRootView)));
 
 
 
@@ -1314,7 +1314,7 @@ namespace RiseOn.UI.Editor {
 
             if (variant == null) return;
 
-            var plan = UIEditPlan.Settings(settings, "Create and assign UI root variant", () => settings.rootPrefab = variant.prefab);
+            var plan = UIEditPlan.Settings(settings, "Create and assign UI root variant", () => settings.customRootView = variant.prefab);
 
             plan.Files(path);
 
@@ -1348,7 +1348,7 @@ namespace RiseOn.UI.Editor {
 
             if (prefab != null && !UIRootRules.IsRoot(prefab)) throw new InvalidOperationException("Choose a prefab whose root object has a UIRoot component.");
 
-            UIEditPlan.Settings(settings, "Change UI root", () => settings.rootPrefab = prefab).Apply();
+            UIEditPlan.Settings(settings, "Change UI root", () => settings.customRootView = prefab).Apply();
 
         }
 

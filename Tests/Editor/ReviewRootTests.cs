@@ -161,7 +161,7 @@ namespace RiseOn.UI.Editor.Tests {
             go.SetActive(false);
             try {
                 go.GetComponent<UIRoot>().enabled = false;
-                settings.rootPrefab = go;
+                settings.customRootView = go;
                 Assert.That(UIRoot.Problems(go).Any(problem => problem.Contains("enabled")), Is.True);
                 Assert.That(UIRootRules.Issues(settings).Any(issue => issue.Blocking && issue.Message.Contains("enabled")), Is.True);
             } finally { Object.DestroyImmediate(go); Object.DestroyImmediate(settings); }

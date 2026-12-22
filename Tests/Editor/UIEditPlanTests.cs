@@ -680,10 +680,10 @@ namespace RiseOn.UI.Editor.Tests {
             var path = folder + "/Assigned.prefab";
             Undo.ClearAll();
             UISettingsProvider.CreateRootVariant(settings.GetEntityId(), path);
-            var assigned = settings.rootPrefab;
+            var assigned = settings.customRootView;
             Assert.That(assigned, Is.Not.Null);
             Undo.PerformUndo();
-            Assert.That(settings.rootPrefab, Is.Null);
+            Assert.That(settings.customRootView, Is.Null);
             Assert.That(File.Exists(path), Is.True, "Native Undo retains a physical file even though its object is gone.");
             var shell = File.ReadAllBytes(path);
             var meta = File.ReadAllBytes(path + ".meta");
@@ -692,12 +692,12 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(File.ReadAllBytes(path), Is.EqualTo(shell));
             Assert.That(File.ReadAllBytes(path + ".meta"), Is.EqualTo(meta));
             Undo.PerformRedo();
-            Assert.That(settings.rootPrefab, Is.Not.Null);
-            Assert.That(settings.rootPrefab, Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
-            Assert.That(UIRootRules.IsRoot(settings.rootPrefab), Is.True);
+            Assert.That(settings.customRootView, Is.Not.Null);
+            Assert.That(settings.customRootView, Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(path)));
+            Assert.That(UIRootRules.IsRoot(settings.customRootView), Is.True);
             AssetDatabase.SaveAssets();
             AssetDatabase.ImportAsset(AssetDatabase.GetAssetPath(settings), ImportAssetOptions.ForceUpdate);
-            Assert.That(settings.rootPrefab, Is.Not.Null);
+            Assert.That(settings.customRootView, Is.Not.Null);
         }
 
         [NUnit.Framework.Timeout(int.MaxValue)]

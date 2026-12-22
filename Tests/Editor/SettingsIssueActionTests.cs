@@ -192,8 +192,8 @@ namespace RiseOn.UI.Editor.Tests {
             RiseOn.Core.Editor.SettingsIssue issue;
             if (kind is "root") {
                 path = folder + "/Root.prefab";
-                settings.rootPrefab = UIRootRules.CreateVariant(path);
-                settings.rootPrefab.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                settings.customRootView = UIRootRules.CreateVariant(path);
+                settings.customRootView.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
                 issue = UIRootRules.Issues(settings).First(value => value.FixLabel is "Open Prefab");
             } else {
                 if (kind is "catalog") {

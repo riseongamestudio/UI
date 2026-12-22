@@ -57,7 +57,7 @@ namespace RiseOn.UI.Editor.Tests {
             Directory.CreateDirectory(Path.GetDirectoryName(UISettingsProvider.AssetPath));
             AssetDatabase.Refresh();
             settings = ScriptableObject.CreateInstance<UISettings>();
-            settings.rootPrefab = UIRootRules.CreateVariant(folder + "/Root.prefab");
+            settings.customRootView = UIRootRules.CreateVariant(folder + "/Root.prefab");
             AssetDatabase.CreateAsset(settings, UISettingsProvider.AssetPath);
             SessionState.SetBool(UISettingsProvider.RootKey, true);
             SessionState.SetBool("RiseOn.UI.Input", true);
@@ -309,19 +309,19 @@ namespace RiseOn.UI.Editor.Tests {
             yield return UISettingsDrawProbe.EditorUpdate();
             Draw();
             var picker = window.OpenPopup("ChoiceSearchWindow", "Root", static rect => new Vector2(rect.xMax + 10, rect.center.y));
-            var original = settings.rootPrefab;
+            var original = settings.customRootView;
             window.paused = true;
             AssetDatabase.SaveAssets();
             Undo.ClearAll();
             var before = File.ReadAllBytes(UISettingsProvider.AssetPath);
             Assert.That(AssetDatabase.DeleteAsset(folder + "/Choice.prefab"), Is.True);
             UISettingsProvider.SelectRoot(settings.GetEntityId(), guid);
-            Assert.That(settings.rootPrefab, Is.SameAs(original));
+            Assert.That(settings.customRootView, Is.SameAs(original));
             Assert.That(EditorUtility.IsDirty(settings), Is.False);
             Assert.That(File.ReadAllBytes(UISettingsProvider.AssetPath), Is.EqualTo(before));
             picker.Close();
             UISettingsProvider.SelectRoot(settings.GetEntityId(), "");
-            Assert.That(settings.rootPrefab, Is.Null);
+            Assert.That(settings.customRootView, Is.Null);
             Assert.That(UIRootRules.Source(settings), Is.SameAs(UIRootRules.PackPrefab));
             Assert.That(File.ReadAllBytes(UISettingsProvider.AssetPath), Is.Not.EqualTo(before));
         }

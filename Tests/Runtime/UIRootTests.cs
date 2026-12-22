@@ -54,7 +54,7 @@ namespace RiseOn.UI.Tests {
             created.Clear();
             Object.Destroy(popupPrefab);
             settings.backAction.Dispose();
-            settings.rootPrefab = null;
+            settings.customRootView = null;
             Object.Destroy(settings);
             yield return null;
         }
@@ -104,7 +104,7 @@ namespace RiseOn.UI.Tests {
                 created.Add(camera);
                 root.GetComponent<Canvas>().worldCamera = camera.GetComponent<Camera>();
             }
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             LogAssert.Expect(LogType.Error, "RiseOn.UI supports only a Screen Space - Overlay root Canvas.");
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.True, "The documented behavior keeps a structurally valid chosen root.");
@@ -142,7 +142,7 @@ namespace RiseOn.UI.Tests {
         public void EmptyLayerFieldUsesThePackageRootAndNamesTheField([ValueSource(nameof(FieldNames))] string field) {
             var root = GameRoot("GameRoot");
             fields[field].Clear(root.GetComponent<UIRoot>());
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             LogAssert.Expect(LogType.Error, $"UI root GameRoot is invalid: UIRoot.{field} is not set.");
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.False);
@@ -154,7 +154,7 @@ namespace RiseOn.UI.Tests {
         public void ReferenceOutsideTheRootUsesThePackageRootAndNamesTheField([ValueSource(nameof(FieldNames))] string field) {
             var root = GameRoot("GameRoot");
             fields[field].Adopt(root.GetComponent<UIRoot>(), GameRoot("OtherRoot").GetComponent<UIRoot>());
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             LogAssert.Expect(LogType.Error, $"UI root GameRoot is invalid: UIRoot.{field} points outside the root.");
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.False);
@@ -168,7 +168,7 @@ namespace RiseOn.UI.Tests {
             var other = new GameObject("OtherRaycastBlocker", typeof(RectTransform), typeof(RaycastBlocker));
             other.transform.SetParent(ui.panel.transform, false);
             ui.raycastBlocker = other.GetComponent<RaycastBlocker>();
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             LogAssert.Expect(LogType.Error, "UI root GameRoot is invalid: UIRoot.raycastBlocker has no Canvas on its own GameObject.");
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.False);
@@ -179,7 +179,7 @@ namespace RiseOn.UI.Tests {
         public void RootWithoutUIRootUsesThePackageRootWithoutAddingOne() {
             var root = GameRoot("GameRoot");
             Object.DestroyImmediate(root.GetComponent<UIRoot>());
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             LogAssert.Expect(LogType.Error, "UI root GameRoot is invalid: The root object GameRoot has no UIRoot component.");
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.False);
@@ -190,7 +190,7 @@ namespace RiseOn.UI.Tests {
         [Test]
         public void GamePrefabThatIsNoVariantIsUsedWithoutAnError() {
             var root = GameRoot("GameRoot");
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.True);
             Assert.That(UIRoot.Current.panel.transform.IsChildOf(UIRoot.Current.transform), Is.True);
@@ -204,7 +204,7 @@ namespace RiseOn.UI.Tests {
             if (kind is "swapped") (ui.hud.sortingOrder, ui.panel.sortingOrder) = (ui.panel.sortingOrder, ui.hud.sortingOrder);
             else if (kind is "tie") ui.toast.sortingOrder = ui.panel.sortingOrder;
             else ui.busyIndicator.overrideSorting = false;
-            settings.rootPrefab = root;
+            settings.customRootView = root;
             UIRoot.OverrideForTests(settings);
             Assert.That(IsGameRoot, Is.True);
             Assert.That(UIRoot.Current.hud.sortingOrder, Is.EqualTo(ui.hud.sortingOrder));
