@@ -117,7 +117,7 @@ namespace RiseOn.UI.Scene {
             if (!operations.Remove(context.OperationId, out var operation)) return;
             var errors = new List<Exception>();
             try {
-                // Failure can leave an activated destination loaded. the result does not name it.
+                // Failure can leave an activated destination loaded. The result does not name it.
                 var target = context.TargetHandle;
                 if (context.Operation is not SceneOperation.Unload && target.IsLoaded) {
                     if (!scenes.TryGetValue(target.Value, out var groups)) scenes.Add(target.Value, groups = new List<UIGroupHandle>());
