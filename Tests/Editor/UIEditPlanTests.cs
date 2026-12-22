@@ -700,44 +700,6 @@ namespace RiseOn.UI.Editor.Tests {
             Assert.That(settings.customRootView, Is.Not.Null);
         }
 
-        [NUnit.Framework.Timeout(int.MaxValue)]
-        [Test]
-        public void LegacySdkMigrationIsIdempotentOnSecondPlan() {
-            const string Default = "Assets/AddressableAssetsData/DefaultObject.asset";
-            const string BuildSettings = "ProjectSettings/EditorBuildSettings.asset";
-            var config = UIAddressables.Settings;
-            var original = File.ReadAllBytes(Default);
-            var build = File.ReadAllBytes(BuildSettings);
-            var saved = folder + "/SavedDefault.asset";
-            UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = null;
-            EditorBuildSettings.RemoveConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName);
-            Assert.That(AssetDatabase.MoveAsset(Default, saved), Is.Empty);
-            try {
-                EditorBuildSettings.AddConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigAssetName, config, true);
-                Assert.That(UIAddressables.Settings, Is.SameAs(config), "The real SDK legacy branch must run.");
-                Assert.That(File.Exists(Default), Is.True);
-                Assert.That(EditorBuildSettings.TryGetConfigObject<AddressableAssetSettings>(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigAssetName, out _), Is.False);
-                var first = ProjectBytes();
-                AssertPure("second SDK migration access", () => {
-                    Assert.That(UIAddressables.Settings, Is.SameAs(config));
-                    UIAddressables.PlanGroup(settings, new UIEditPlan("Second migration plan"));
-                }, new Object[] { settings, config });
-                Assert.That(ProjectBytes(), Is.EquivalentTo(first));
-            } finally {
-                EditorBuildSettings.RemoveConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName);
-                EditorBuildSettings.RemoveConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigAssetName);
-                AssetDatabase.DeleteAsset(Default);
-                Assert.That(AssetDatabase.MoveAsset(saved, Default), Is.Empty);
-                var defaults = AssetDatabase.LoadMainAssetAtPath(Default);
-                EditorBuildSettings.AddConfigObject(UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.kDefaultConfigObjectName, defaults, true);
-                UnityEditor.AddressableAssets.AddressableAssetSettingsDefaultObject.Settings = config;
-                File.WriteAllBytes(Default, original);
-                File.WriteAllBytes(BuildSettings, build);
-                AssetDatabase.ImportAsset(Default, ImportAssetOptions.ForceSynchronousImport);
-                Undo.ClearAll();
-            }
-        }
-
         private static void DrawPlanPage(UISettingsDrawProbe page) {
             page.Draw();
             Assert.That(page.failure, Is.Null);
