@@ -36,8 +36,8 @@ namespace RiseOn.UI.Scene.Tests {
         [OneTimeSetUp]
         public void KeepTheConfiguredAssetDatabaseLocator() {
             if (!UISceneFixtureSetup.IsDisposableHost) Assert.Ignore("Scene generator tests require the disposable host marker in the harness-created project.");
-            if (Application.isBatchMode || SystemInfo.graphicsDeviceType is UnityEngine.Rendering.GraphicsDeviceType.Null)
-                Assert.Ignore("Scene module GUI lane: Scene's render barrier needs an end-of-frame event.");
+            if (SystemInfo.graphicsDeviceType is UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Scene module lane: the transitions need real graphics.");
             previous = UITestLane.RequireAssetDatabase();
             previousConfiguration = File.ReadAllBytes(AssetDatabase.GetAssetPath(previous));
         }
