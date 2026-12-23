@@ -75,7 +75,7 @@ namespace RiseOn.UI.Editor {
 
         internal static IEnumerable<SettingsIssue> Issues(UISettings settings, bool includeHudIssues = true, bool fresh = false) {
             var installed = PackageInfo.FindForPackageName(Package);
-            if (installed != null && !Available) yield return Issue("UI Scene preloads require com.riseon.scene >=5.0.0 <6.0.0; installed " + installed.version + ".");
+            if (installed != null && !Available) yield return Issue("UI Scene preloads require com.riseon.scene >=5.0.0 <7.0.0; installed " + installed.version + ".");
             if (!Available || settings == null) yield break;
             if (includeHudIssues && UISceneField.HudIssues != null) foreach (var issue in UISceneField.HudIssues(settings)) yield return issue;
             if (settings.scenePreloads.Count is 0) yield break;
