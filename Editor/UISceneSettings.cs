@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using RiseOn.Core.Editor;
 using RiseOn.Core.Editor.SearchWindow;
 using Sirenix.OdinInspector;
@@ -21,7 +20,8 @@ namespace RiseOn.UI.Editor {
     internal static class UISceneSettings {
         internal const string Key = "RiseOn.UI.Scene";
         internal const string Package = "com.riseon.scene";
-        internal const string Version = "5.0.0";
+        // The version Install offers when the registry gives no list, and the major version it offers from.
+        internal const string Version = "6.0.0";
         private static SectionRows rows = new();
         private static readonly PackAdapter scene = new("Scene", Package, "../Scene");
         private static readonly PackAdapters adapters = new(typeof(UISettings), scene);
@@ -37,7 +37,7 @@ namespace RiseOn.UI.Editor {
             var groups = row?.groups == null ? null : new WeakReference<List<UIGroup>>(row.groups);
             return () => {
                 if (revision != epoch || page != UISettingsProvider.PageEpoch || !GUI.enabled || !Available
-                    || UISceneField.DrawHud == null || Application.isPlaying || !owner.TryGetTarget(out var current)
+                    || Application.isPlaying || !owner.TryGetTarget(out var current)
                     || current == null || current != UISettingsProvider.Find() || !list.TryGetTarget(out var original)
                     || !ReferenceEquals(current.scenePreloads, original)) return false;
                 return entry == null || entry.TryGetTarget(out var target) && original.Contains(target) && target.sceneGuid == guid
@@ -45,7 +45,8 @@ namespace RiseOn.UI.Editor {
             };
         }
 
-        internal static bool Available => PackageInfo.FindForPackageName(Package) is { } info && Supports(info.version);
+        // The module's own asmdef holds the supported Scene range; it registers here only when it compiled.
+        internal static bool Available => UISceneField.HudIssues != null;
         private static BuildProfile sceneProfile;
         private static Dictionary<string, string> scenes;
 
@@ -68,16 +69,11 @@ namespace RiseOn.UI.Editor {
             return scenes = inventory;
         }
 
-        internal static bool Supports(string version) {
-            var match = Regex.Match(version ?? "", @"^5\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$");
-            return match.Success && !(match.Groups[1].Value is "0" && match.Groups[2].Value is "0" && match.Groups[3].Success);
-        }
-
         internal static IEnumerable<SettingsIssue> Issues(UISettings settings, bool includeHudIssues = true, bool fresh = false) {
             var installed = PackageInfo.FindForPackageName(Package);
-            if (installed != null && !Available) yield return Issue("UI Scene preloads require com.riseon.scene >=5.0.0 <7.0.0; installed " + installed.version + ".");
+            if (installed != null && !Available) yield return Issue("This version of RiseOn UI does not work with com.riseon.scene " + installed.version + ". Update the older of the two.");
             if (!Available || settings == null) yield break;
-            if (includeHudIssues && UISceneField.HudIssues != null) foreach (var issue in UISceneField.HudIssues(settings)) yield return issue;
+            if (includeHudIssues) foreach (var issue in UISceneField.HudIssues(settings)) yield return issue;
             if (settings.scenePreloads.Count is 0) yield break;
             var enabled = EnabledScenes(fresh);
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -114,7 +110,7 @@ namespace RiseOn.UI.Editor {
             adapters.Load();
             var settingsId = settings != null ? settings.GetEntityId() : default;
             var currentEpoch = epoch;
-            var available = Available && UISceneField.DrawHud != null;
+            var available = Available;
             var enabled = available && settings != null ? EnabledScenes() : null;
             using var section = Section.Foldout(Key, "Scene", "Preload destination groups before activation and optionally switch the HUD after a successful transition. None keeps the current HUD.", buttons: 1, padded: false, showArrow: settings != null && settings.scenePreloads.Count > 0);
             UISettingsProvider.Observe("Scene", GUILayoutUtility.GetLastRect());
@@ -135,11 +131,11 @@ namespace RiseOn.UI.Editor {
             if (!section.Open) return;
             if (!available) {
                 using (new EditorGUI.DisabledScope(true)) {
-                    HelpBoxUtility.Draw("Install RiseOn Scene 4.x to configure scene preloads. Saved mappings stay in UI settings.", MessageType.Info);
+                    HelpBoxUtility.Draw("Scene preloads need a RiseOn Scene version that this UI works with. Saved mappings stay in UI settings.", MessageType.Info);
                 }
                 if (PackageInfo.FindForPackageName(Package) == null) {
                     var row = adapters.Missing(scene);
-                    var versions = row.Versions?.Where(Supports).ToArray();
+                    var versions = row.Versions?.Where(version => version.StartsWith(Version.Substring(0, Version.IndexOf('.') + 1), StringComparison.Ordinal)).ToArray();
                     var latest = versions?.FirstOrDefault() ?? Version;
                     PackageRow.Draw(EditorGUILayout.GetControlRect(), new PackageRow("Scene", null, latest, () => Install(latest), null, versions: versions, installVersion: Install));
                 }
@@ -165,7 +161,7 @@ namespace RiseOn.UI.Editor {
                     }
                     UISettingsProvider.Observe("Preload scene: " + index, sceneRect);
                     var hudRect = EditorGUILayout.GetControlRect();
-                    if (available && UISceneField.DrawHud != null) UISceneField.DrawHud(current, row, hudRect);
+                    if (available) UISceneField.DrawHud(current, row, hudRect);
                     else {
                         var hudField = EditorGUI.PrefixLabel(hudRect, new GUIContent("HUD"));
                         EditorGUI.DropdownButton(hudField, new GUIContent(row.hud.IsMissing ? "Missing HUD" : row.hud.Type?.Name ?? "None"), FocusType.Keyboard);

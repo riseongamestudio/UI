@@ -5,6 +5,7 @@ All notable changes to `com.riseon.ui` are recorded here.
 ## [4.0.2] - 2026-12-23
 
 - The Scene module works with Scene 5 and Scene 6.
+- UI Settings follows the Scene module itself instead of a version list of its own, so the two can no longer disagree.
 
 ## [4.0.1] - 2026-12-23
 
