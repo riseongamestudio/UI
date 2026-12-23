@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [4.0.1] - 2026-12-23
+
+- Fixed: with Scene 5 installed, UI Settings reported an unsupported Scene version, blocked the build and hid the scene preloads.
+
 ## [4.0.0] - 2026-12-23
 
 - **Breaking:** the settings field "Root > Prefab" is now "Custom Root View" (`customRootView`); assign it again. Empty shows "Built-in view".

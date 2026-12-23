@@ -35,20 +35,20 @@ namespace RiseOn.UI.Editor.Tests {
         }
 
         [NUnit.Framework.Timeout(int.MaxValue)]
-        // The lower bound is the stable release. Its prereleases sort below 4.0.0.
-        [TestCase("4.0.0", true)]
+        // The lower bound is the stable release. Its prereleases sort below 5.0.0.
+        [TestCase("5.0.0", true)]
 
-        [TestCase("4.0.1", true)]
+        [TestCase("5.0.1", true)]
 
-        [TestCase("4.1.0-preview.1", true)]
+        [TestCase("5.1.0-preview.1", true)]
 
-        [TestCase("4.0.0-preview.1", false)]
+        [TestCase("5.0.0-preview.1", false)]
 
-        [TestCase("3.9.9", false)]
+        [TestCase("4.9.9", false)]
 
-        [TestCase("5.0.0", false)]
+        [TestCase("6.0.0", false)]
 
-        [TestCase("4.0.0-preview", false)]
+        [TestCase("5.0.0-preview", false)]
         [TestCase("1.9.9", false)]
         [TestCase("garbage", false)]
         public void SceneVersionRangeMatchesTheAssemblyGate(string version, bool expected) {

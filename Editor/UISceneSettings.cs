@@ -21,7 +21,7 @@ namespace RiseOn.UI.Editor {
     internal static class UISceneSettings {
         internal const string Key = "RiseOn.UI.Scene";
         internal const string Package = "com.riseon.scene";
-        internal const string Version = "4.0.0";
+        internal const string Version = "5.0.0";
         private static SectionRows rows = new();
         private static readonly PackAdapter scene = new("Scene", Package, "../Scene");
         private static readonly PackAdapters adapters = new(typeof(UISettings), scene);
@@ -69,13 +69,13 @@ namespace RiseOn.UI.Editor {
         }
 
         internal static bool Supports(string version) {
-            var match = Regex.Match(version ?? "", @"^4\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$");
+            var match = Regex.Match(version ?? "", @"^5\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$");
             return match.Success && !(match.Groups[1].Value is "0" && match.Groups[2].Value is "0" && match.Groups[3].Success);
         }
 
         internal static IEnumerable<SettingsIssue> Issues(UISettings settings, bool includeHudIssues = true, bool fresh = false) {
             var installed = PackageInfo.FindForPackageName(Package);
-            if (installed != null && !Available) yield return Issue("UI Scene preloads require com.riseon.scene >=4.0.0 <5.0.0; installed " + installed.version + ".");
+            if (installed != null && !Available) yield return Issue("UI Scene preloads require com.riseon.scene >=5.0.0 <6.0.0; installed " + installed.version + ".");
             if (!Available || settings == null) yield break;
             if (includeHudIssues && UISceneField.HudIssues != null) foreach (var issue in UISceneField.HudIssues(settings)) yield return issue;
             if (settings.scenePreloads.Count is 0) yield break;
