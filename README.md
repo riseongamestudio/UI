@@ -25,7 +25,7 @@
 | `com.riseon.core.ui` | Automatic, RiseOn registry | RaycastBlocker and layout helpers |
 | `com.riseon.serialization` | Automatic, RiseOn registry | Widget types, panel buttons, HUD choices |
 | `com.unity.inputsystem` | Automatic, Unity registry | Back button and input module |
-| `com.unity.addressables` | Automatic, Unity registry | Catalog, preloads and instance assets |
+| `com.riseon.addressable` | Automatic, RiseOn registry | Starts Unity Addressables, which it brings along: catalog, preloads and instance assets |
 | `com.unity.ugui` | Automatic, Unity registry | Canvas, controls and TMP |
 | `com.riseon.texteffect` | Automatic, RiseOn registry | Text styles and glyph effects |
 | `com.riseon.scene` | Optional, add it yourself | Turns on the Scene module |
@@ -45,7 +45,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ui": "4.0.3"
+    "com.riseon.ui": "4.1.0"
   }
 }
 ```

@@ -1,11 +1,11 @@
 {
   "name": "com.riseon.ui",
-  "version": "4.0.3",
+  "version": "4.1.0",
   "displayName": "RiseOn UI",
   "description": "Screen stack, HUD, overlays and widgets for Unity uGUI",
   "unity": "6000.7",
   "unityRelease": "0f1",
-  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v4.0.3/README.md",
+  "documentationUrl": "https://github.com/riseongamestudio/UI/blob/v4.1.0/README.md",
   "author": {
     "name": "RiseOn"
   },
@@ -17,7 +17,7 @@
     "com.riseon.core.ui": "3.0.5",
     "com.riseon.serialization": "5.1.0",
     "com.unity.inputsystem": "6.7.0",
-    "com.unity.addressables": "4.2.0",
+    "com.riseon.addressable": "1.0.0",
     "com.unity.ugui": "2.7.0",
     "com.riseon.texteffect": "1.0.14"
   },

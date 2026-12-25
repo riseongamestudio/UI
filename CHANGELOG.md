@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [4.1.0] - 2026-12-25
+
+- Added the dependency `com.riseon.addressable`. Its boot step starts Addressables before the first screen loads and tells the player when that fails.
+
 ## [4.0.3] - 2026-12-23
 
 - The Scene module works with Scene 5 and Scene 6.
