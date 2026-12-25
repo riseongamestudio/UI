@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [4.1.1] - 2026-12-25
+
+- The README shows how to build a screen that follows its data with R3 (Model - View - Presenter).
+
 ## [4.1.0] - 2026-12-25
 
 - Added the dependency `com.riseon.addressable`. Its boot step starts Addressables before the first screen loads and tells the player when that fails.

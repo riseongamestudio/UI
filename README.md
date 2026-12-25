@@ -8,6 +8,7 @@
 - [Installation](#installation)
 - [Overview](#overview)
 - [Quick start](#quick-start)
+- [Reactive screens with R3](#reactive-screens-with-r3)
 - [Components](#components)
 - [Change log](#change-log)
 - [License](#license)
@@ -45,7 +46,7 @@ Install Odin Inspector first. Then add this to `Packages/manifest.json`. Keep th
     { "name": "OpenUPM", "url": "https://package.openupm.com", "scopes": ["com.cysharp", "com.annulusgames"] }
   ],
   "dependencies": {
-    "com.riseon.ui": "4.1.0"
+    "com.riseon.ui": "4.1.1"
   }
 }
 ```
@@ -86,6 +87,80 @@ public static class PopupExample {
     }
 }
 ```
+
+## Reactive screens with R3
+
+For a screen that shows changing data, we recommend [R3](https://github.com/Cysharp/R3) with the Model - View - (Reactive) Presenter pattern: the Model exposes values that can be observed, the View shows them, and the Presenter subscribes one to the other. The screen then never goes out of date, and no code has to remember to refresh it. This package does not depend on R3. The RiseOn project template already has it; elsewhere, follow the [Unity installation of R3](https://github.com/Cysharp/R3#unity).
+
+```csharp
+using System;
+using R3;
+using RiseOn.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// Model: the data and its rules. It knows nothing about the screen.
+public sealed class Wallet {
+    private readonly ReactiveProperty<int> coins = new(0);
+    public ReadOnlyReactiveProperty<int> Coins => coins;
+
+    public void Add(int amount) {
+        coins.Value += amount;
+    }
+}
+
+// View: shows values and reports clicks.
+public sealed class ShopPage : Page {
+    [SerializeField] private TMP_Text coins;
+    [SerializeField] private Button addCoins;
+    private ShopPresenter presenter;
+
+    public Wallet Wallet { get; set; }
+    public Observable<R3.Unit> AddCoinsClicked => addCoins.OnClickAsObservable();
+
+    public void ShowCoins(int value) {
+        coins.SetText("{0}", value);
+    }
+
+    protected override void OnOpen() {
+        presenter = new ShopPresenter(this, Wallet);
+    }
+
+    protected override void OnClose() {
+        presenter?.Dispose();
+        presenter = null;
+    }
+}
+
+// Presenter: the only one that knows both sides.
+public sealed class ShopPresenter : IDisposable {
+    private readonly IDisposable subscriptions;
+
+    public ShopPresenter(ShopPage view, Wallet wallet) {
+        var builder = Disposable.CreateBuilder();
+        wallet.Coins.Subscribe(view, static (value, view) => view.ShowCoins(value)).AddTo(ref builder);
+        view.AddCoinsClicked.Subscribe(wallet, static (_, wallet) => wallet.Add(100)).AddTo(ref builder);
+        subscriptions = builder.Build();
+    }
+
+    public void Dispose() {
+        subscriptions.Dispose();
+    }
+}
+```
+
+Give the page its Model between `CreateAsync` and `Open`:
+
+```csharp
+using var page = await UISdk.CreateAsync<ShopPage>();
+page.Wallet = wallet;
+await page.Open().Hidden;
+```
+
+- Page and Popup: create the Presenter in `OnOpen` and dispose it in `OnClose`. `OnClose` also runs when the panel is disposed while open.
+- HUD and Widget: use `OnEnable` and `OnDisable`.
+- Both this package and R3 have a type named `Unit`. In a file that uses both, write `R3.Unit`.
 
 ## Components
 
