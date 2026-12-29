@@ -67,6 +67,7 @@ namespace RiseOn.UI.Editor.Tests {
         [TearDown]
         public void TearDown() {
             EditorGUIUtility.editingTextField = false;
+            if (pageWindow?.provider is { } provider) UISettingsValidation.Deactivate(provider);
             pageWindow?.Close();
             pageWindow = null;
             UISettingsProvider.ReleasePreview();

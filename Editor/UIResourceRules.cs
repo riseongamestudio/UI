@@ -33,6 +33,7 @@ namespace RiseOn.UI.Editor {
         private static void Changed(ref ObjectChangeEventStream changes) {
             for (var i = 0; i < changes.length; ++i) {
                 if (changes.GetEventType(i) is not ObjectChangeKind.ChangeAssetObjectProperties) continue;
+                if (!UISettingsValidation.Open) { Invalidate(); return; }
                 changes.GetChangeAssetObjectPropertiesEvent(i, out var change);
                 // Scene objects, selection and Editor windows do not change Resources identities.
                 if (EditorUtility.EntityIdToObject(change.entityId) is UISettings) {
@@ -41,37 +42,62 @@ namespace RiseOn.UI.Editor {
                 }
             }
         }
+        private static IEnumerator<bool> scan;
+
         internal static void Invalidate() {
             dirty = true;
-            if (UnityEngine.Application.isBatchMode) return;
-            EditorApplication.delayCall -= Rebuild;
-            EditorApplication.delayCall += Rebuild;
+            scan = null;
+            UISettingsValidation.Schedule();
+        }
+
+        internal static bool Step() {
+            if (!dirty) return false;
+            scan ??= ReadInventory(result => {
+                (catalogs, roots, forbidden) = result;
+                dirty = false;
+                scan = null;
+                UISettingsValidation.Invalidate();
+            });
+            return scan.MoveNext();
         }
 
         internal static void Rebuild() {
-            if (!dirty) return;
-            (catalogs, roots, forbidden) = ReadInventory();
-
-            dirty = false;
-
-            UISettingsValidation.Invalidate();
-
+            while (Step()) { }
         }
 
-        // Explicit diagnostics use a local inventory without replacing the displayed cache.
-        private static (CatalogIdentity[] catalogs, string[] roots, string[] forbidden) ReadInventory() {
+        private static (CatalogIdentity[], string[], string[]) Fresh() {
+            (CatalogIdentity[], string[], string[]) inventory = default;
+            using var reader = ReadInventory(result => inventory = result);
+            while (reader.MoveNext()) { }
+            return inventory;
+        }
+
+        private static IEnumerator<bool> ReadInventory(Action<(CatalogIdentity[], string[], string[])> publish) {
             InventoryScans++;
-            var currentCatalogs = AssetDatabase.FindAssets("t:" + nameof(UISettings)).Select(AssetDatabase.GUIDToAssetPath)
-                .Where(path => HasKey(path, UISettings.ResourceName))
-                .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<UISettings>().Select(asset => {
+            var currentCatalogs = new List<CatalogIdentity>();
+            var currentRoots = new List<string>();
+            var currentForbidden = new List<string>();
+            foreach (var guid in AssetDatabase.FindAssets("t:" + nameof(UISettings))) {
+                yield return true;
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!HasKey(path, UISettings.ResourceName)) continue;
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path).OfType<UISettings>()) {
                     AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out string _, out long localId);
-                    return new CatalogIdentity { path = path, name = asset.name, localId = localId };
-                })).OrderBy(identity => identity.path, StringComparer.Ordinal).ThenBy(identity => identity.name, StringComparer.Ordinal).ToArray();
-            var currentRoots = AssetDatabase.FindAssets("t:Prefab").Select(AssetDatabase.GUIDToAssetPath)
-                .Where(path => HasKey(path, UIRoot.PrefabResourceName)).OrderBy(path => path, StringComparer.Ordinal).ToArray();
-            var currentForbidden = AssetDatabase.FindAssets("").Select(AssetDatabase.GUIDToAssetPath)
-                .Where(path => !AssetDatabase.IsValidFolder(path) && IsForbidden(path)).ToArray();
-            return (currentCatalogs, currentRoots, currentForbidden);
+                    currentCatalogs.Add(new CatalogIdentity { path = path, name = asset.name, localId = localId });
+                }
+            }
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab")) {
+                yield return true;
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (HasKey(path, UIRoot.PrefabResourceName)) currentRoots.Add(path);
+            }
+            foreach (var guid in AssetDatabase.FindAssets("", new[] { "Packages/com.riseon.ui" })) {
+                yield return true;
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (IsForbidden(path) && !AssetDatabase.IsValidFolder(path)) currentForbidden.Add(path);
+            }
+            publish((currentCatalogs.OrderBy(identity => identity.path, StringComparer.Ordinal).ThenBy(identity => identity.name, StringComparer.Ordinal).ToArray(),
+                currentRoots.OrderBy(path => path, StringComparer.Ordinal).ToArray(), currentForbidden.ToArray()));
 
             static bool HasKey(string path, string key) {
                 var parts = path.Split('/');
@@ -81,10 +107,10 @@ namespace RiseOn.UI.Editor {
             }
         }
 
-        internal static IEnumerable<SettingsIssue> Issues(bool fresh = false) {
+        internal static IEnumerable<SettingsIssue> Issues(bool fresh = false, bool forDraw = false) {
             // GUI discovery is scheduled by asset/object events; explicit validation remains synchronous.
-            if (!fresh && dirty && (UnityEngine.Application.isBatchMode || UnityEngine.Event.current == null)) Rebuild();
-            var inventory = fresh ? ReadInventory() : (catalogs, roots, forbidden);
+            if (!fresh && !forDraw && dirty) Rebuild();
+            var inventory = fresh ? Fresh() : (catalogs, roots, forbidden);
 
             var displayedCatalogs = inventory.Item1;
             var displayedRoots = inventory.Item2;

@@ -7,6 +7,8 @@ using RiseOn.UI.Tests;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace RiseOn.UI.Editor.Tests {
@@ -19,6 +21,132 @@ namespace RiseOn.UI.Editor.Tests {
         [TearDown] public void TearDown() {
             AssetDatabase.DeleteAsset(folder);
             UIGroupUsage.Invalidate();
+        }
+
+        [UnityTest, Timeout(int.MaxValue)]
+        public System.Collections.IEnumerator ClosedPageNeverQueuesWorkAndOpenPageIgnoresMoves() {
+            var page = UISettingsProvider.Create();
+            var other = UISettingsProvider.Create();
+            var go = new GameObject("Usage probe");
+            var probe = go.AddComponent<OdinUsageComponent>();
+            var settings = ScriptableObject.CreateInstance<UISettings>();
+            var reads = new List<string>();
+            UIGroupUsage.inspecting = reads.Add;
+            try {
+                Change(probe, 9401);
+                Move(go.transform);
+                var path = folder + "/Unrelated.asset";
+                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<GroupUsageAsset>(), path);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                yield return UISettingsDrawProbe.EditorUpdate();
+                yield return UISettingsDrawProbe.EditorUpdate();
+                Assert.That(UISettingsValidation.Scheduled, Is.False);
+                Assert.That(reads, Is.Empty);
+
+                UISettingsValidation.Activate(page);
+                UISettingsValidation.Activate(other);
+                UISettingsValidation.Deactivate(page);
+                Assert.That(UISettingsValidation.Scheduled, Is.True);
+                yield return Settled();
+                Assert.That(HasGroup(9401), Is.True);
+                reads.Clear();
+                Move(go.transform);
+                yield return Settled();
+                Assert.That(reads, Is.Empty);
+
+                Change(probe, 9402);
+                yield return Settled();
+                Assert.That(HasGroup(9402), Is.True);
+                Assert.That(HasGroup(9401), Is.False);
+                Assert.That(reads.Any(line => line.Contains(path)), Is.False);
+                UIGroupUsage.Invalidate();
+                UISettingsValidation.Deactivate(other);
+                Assert.That(UISettingsValidation.Scheduled, Is.False);
+            } finally {
+                UIGroupUsage.inspecting = null;
+                UISettingsValidation.Deactivate(page);
+                UISettingsValidation.Deactivate(other);
+                settings.backAction.Dispose();
+                Object.DestroyImmediate(settings);
+                Object.DestroyImmediate(go);
+            }
+
+            bool HasGroup(int id) => UIGroupUsage.Issues(settings).Any(issue => issue.Message.Contains("UIGroup " + id));
+            static void Move(Transform target) {
+                Undo.RecordObject(target, "Move");
+                target.localPosition += Vector3.right;
+                Undo.FlushUndoRecordObjects();
+            }
+        }
+
+        [UnityTest, Timeout(int.MaxValue)]
+        public System.Collections.IEnumerator IncrementalResultsMatchFreshChecksForEditsUndoDeletionAndSceneUnload() {
+            var page = UISettingsProvider.Create();
+            var settings = ScriptableObject.CreateInstance<UISettings>();
+            var path = folder + "/Usage.asset";
+            var asset = ScriptableObject.CreateInstance<GroupUsageAsset>();
+            asset.Group = (UIGroup)9403;
+            AssetDatabase.CreateAsset(asset, path);
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            try {
+                var go = new GameObject("Saved probe");
+                SceneManager.MoveGameObjectToScene(go, scene);
+                var component = go.AddComponent<OdinUsageComponent>();
+                component.Group = (UIGroup)9405;
+                Assert.That(EditorSceneManager.SaveScene(scene, folder + "/Probe.unity"), Is.True);
+                UISettingsValidation.Activate(page);
+                yield return Settled();
+                var hash = AssetDatabase.GetAssetDependencyHash(path);
+                Undo.IncrementCurrentGroup();
+                Change(asset, 9404);
+                yield return Settled();
+                Assert.That(AssetDatabase.GetAssetDependencyHash(path), Is.EqualTo(hash));
+                Check(9404, 9405);
+                Undo.PerformUndo();
+                yield return Settled();
+                Check(9403, 9405);
+                Assert.That(AssetDatabase.DeleteAsset(path), Is.True);
+                yield return Settled();
+                Check(9405);
+                Change(component, 9406);
+                yield return Settled();
+                Check(9406);
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                Assert.That(scene.isLoaded, Is.False);
+                yield return Settled();
+                Check(9405);
+            } finally {
+                UISettingsValidation.Deactivate(page);
+                if (setup.Any(item => item.isLoaded && item.isActive) && setup.All(item => !string.IsNullOrEmpty(item.path))) EditorSceneManager.RestoreSceneManagerSetup(setup);
+                else if (scene.isLoaded) EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                settings.backAction.Dispose();
+                Object.DestroyImmediate(settings);
+            }
+
+            string[] Messages() => UIGroupUsage.Issues(settings).Select(issue => issue.Message).Where(message => message.Contains(folder)).ToArray();
+            void Check(params int[] groups) {
+                var cached = Messages();
+                UIGroupUsage.Rebuild();
+                Assert.That(cached, Is.EquivalentTo(Messages()));
+                Assert.That(cached.Length, Is.EqualTo(groups.Length));
+                foreach (var group in groups) Assert.That(cached.Any(message => message.Contains("UIGroup " + group)), Is.True);
+            }
+        }
+
+        private static void Change(Object target, int number) {
+            using var serialized = new SerializedObject(target);
+            serialized.FindProperty("Group").intValue = number;
+            serialized.ApplyModifiedProperties();
+            Undo.FlushUndoRecordObjects();
+        }
+
+        private static System.Collections.IEnumerator Settled() {
+            // Unity publishes serialized edits at the end of the editor update.
+            yield return UISettingsDrawProbe.EditorUpdate();
+            yield return UISettingsDrawProbe.EditorUpdate();
+            // Test Runner can defer compilation until after the suite and keep isCompiling set.
+            while (UISettingsValidation.Scheduled) UISettingsValidation.RunSlice();
         }
 
         [NUnit.Framework.Timeout(int.MaxValue)]

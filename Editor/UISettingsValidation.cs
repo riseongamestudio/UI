@@ -1,4 +1,6 @@
-﻿using UnityEditor;
+﻿using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEditor;
 using UnityEditor.AddressableAssets.Settings;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -29,11 +31,54 @@ namespace RiseOn.UI.Editor {
                 return settings != null && settings.catalog.Any(entry => UICatalogEditor.Panel(entry.guid)?.GetType() == type);
             };
             AddressableAssetSettings.OnModificationGlobal += Modified;
-            if (!UnityEngine.Application.isBatchMode) EditorApplication.delayCall += Refresh;
             Undo.undoRedoPerformed += InvalidateScenes;
             EditorBuildSettings.sceneListChanged += InvalidateScenes;
             ObjectChangeEvents.changesPublished += Changed;
             EditorApplication.projectChanged += Invalidate;
+        }
+
+        private static readonly HashSet<SettingsProvider> pages = new();
+        internal static bool Scheduled { get; private set; }
+        internal static bool Open => pages.Count != 0;
+
+        internal static void Activate(SettingsProvider page) {
+            if (pages.Add(page) && pages.Count == 1) Schedule();
+        }
+
+        internal static void Deactivate(SettingsProvider page) {
+            if (pages.Remove(page) && !Open) Stop();
+        }
+
+        internal static void Schedule() {
+            if (!Open || Scheduled) return;
+            Scheduled = true;
+            EditorApplication.update += Tick;
+        }
+
+        private static void Stop() {
+            EditorApplication.update -= Tick;
+            Scheduled = false;
+        }
+
+        private static void Tick() {
+            if (!EditorApplication.isCompiling && !EditorApplication.isUpdating) RunSlice();
+        }
+
+        internal static void RunSlice() {
+            if (!Scheduled) return;
+            var start = Stopwatch.GetTimestamp();
+            try {
+                do {
+                    if (UIResourceRules.Step() || UIGroupUsage.Step()) continue;
+                    Stop();
+                    Invalidate();
+                    foreach (var page in pages) page.Repaint();
+                    return;
+                } while (Stopwatch.GetTimestamp() - start < Stopwatch.Frequency * 0.008);
+            } catch {
+                Stop();
+                throw;
+            }
         }
 
         internal static SettingsIssue[] ForDraw(UISettings settings) {
@@ -53,7 +98,7 @@ namespace RiseOn.UI.Editor {
         private static Result Displayed(UISettings settings) {
             var result = settings == null ? missing : displayed.GetValue(settings, _ => new Result());
             if (result.version != version) {
-                result.issues = UISettingsProvider.Issues(settings).ToArray();
+                result.issues = UISettingsProvider.Issues(settings, readOnlyAI: false, forDraw: true).ToArray();
                 result.canAddElement = null;
                 result.ownedGroup = UIAddressables.OwnedGroup(settings);
                 result.version = version;
@@ -90,6 +135,7 @@ namespace RiseOn.UI.Editor {
         private static void Changed(ref ObjectChangeEventStream changes) {
             for (var i = 0; i < changes.length; ++i) {
                 if (changes.GetEventType(i) is not ObjectChangeKind.ChangeAssetObjectProperties) continue;
+                if (!Open) { InvalidateScenes(); return; }
                 changes.GetChangeAssetObjectPropertiesEvent(i, out var change);
                 var target = EditorUtility.EntityIdToObject(change.entityId);
                 if (target is BuildProfile or EditorBuildSettings) InvalidateScenes();
@@ -99,23 +145,19 @@ namespace RiseOn.UI.Editor {
 
         private static void Modified(AddressableAssetSettings settings, AddressableAssetSettings.ModificationEvent change, object data) {
             Invalidate();
-            EditorApplication.delayCall -= Refresh;
-            if (!Application.isBatchMode) EditorApplication.delayCall += Refresh;
+            Schedule();
         }
 
         private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] previous) {
             InvalidateScenes();
             UIGroupUsage.Invalidate();
             UIResourceRules.Invalidate();
-            EditorApplication.delayCall -= Refresh;
-            if (!UnityEngine.Application.isBatchMode) EditorApplication.delayCall += Refresh;
         }
 
         internal static void Refresh() {
             UIResourceRules.Rebuild();
             UIGroupUsage.Rebuild();
             Invalidate();
-            UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
         }
     }
 }

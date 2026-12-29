@@ -2,6 +2,11 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [4.1.2] - 2026-12-29
+
+- Fixed: Unity stopped for seconds after each object you moved, each save, import and script compile, because the package searched the whole project for uses of UI groups. It now searches only while its settings page is open, a little at a time, and reads again only the files that changed. Builds and removals still check everything.
+- A UI group inside a serialized object that refers back to its parent is now found.
+
 ## [4.1.1] - 2026-12-25
 
 - The README shows how to build a screen that follows its data with R3 (Model - View - Presenter).

@@ -30,7 +30,7 @@ namespace RiseOn.UI.Editor {
         private static List<Use> uses = new();
         private static readonly string[] groupNames = Enum.GetNames(typeof(UIGroup));
         private static readonly string[] floatTextNames = Enum.GetNames(typeof(FloatTextGroup));
-        private static bool dirty = true;
+        private static bool publish;
         private static int revision;
         private sealed class Validation {
             internal int revision = -1;
@@ -42,27 +42,64 @@ namespace RiseOn.UI.Editor {
         internal static Action<string> inspecting;
         internal static Action<SerializedProperty> propertyVisited;
         internal static int PropertyTreeCount { get; private set; }
+        private static readonly Dictionary<string, (Hash128 hash, List<Use> uses)> files = new();
+        private static readonly HashSet<GUID> edited = new();
+        private static List<Use> liveUses = new();
+        private static IEnumerator inventory;
+        private static IEnumerator scenes;
+        private static bool inventoryDirty = true;
+        private static bool scenesDirty = true;
+
         static UIGroupUsage() {
             EditorApplication.projectChanged += Invalidate;
             Undo.undoRedoPerformed += Invalidate;
             ObjectChangeEvents.changesPublished += Changed;
-            Invalidate();
+            EditorSceneManager.sceneOpened += (_, _) => Invalidate();
+            EditorSceneManager.sceneClosed += _ => Invalidate();
+            PrefabStage.prefabStageOpened += _ => Invalidate();
+            PrefabStage.prefabStageClosing += _ => Invalidate();
         }
 
         internal static void Invalidate() {
-            dirty = true;
-            if (Application.isBatchMode) return;
-            EditorApplication.delayCall -= Rebuild;
-            EditorApplication.delayCall += Rebuild;
+            inventory = null;
+            inventoryDirty = true;
+            InvalidateScenes();
         }
 
-        private static void Changed(ref ObjectChangeEventStream changes) { Invalidate(); }
+        private static void InvalidateScenes() {
+            scenes = null;
+            scenesDirty = true;
+            UISettingsValidation.Schedule();
+        }
+
+        private static void Changed(ref ObjectChangeEventStream changes) {
+            for (var i = 0; i < changes.length; ++i) {
+                switch (changes.GetEventType(i)) {
+                    case ObjectChangeKind.ChangeGameObjectOrComponentProperties:
+                        changes.GetChangeGameObjectOrComponentPropertiesEvent(i, out var property);
+                        if (!UISettingsValidation.Open || EditorUtility.EntityIdToObject(property.entityId) is MonoBehaviour) InvalidateScenes();
+                        break;
+                    case ObjectChangeKind.ChangeAssetObjectProperties:
+                        changes.GetChangeAssetObjectPropertiesEvent(i, out var asset);
+                        // Unsaved edits do not change the dependency hash.
+                        edited.Add(asset.guid);
+                        UISettingsValidation.Schedule();
+                        break;
+                    case ObjectChangeKind.CreateAssetObject:
+                    case ObjectChangeKind.DestroyAssetObject:
+                        Invalidate();
+                        break;
+                    default:
+                        InvalidateScenes();
+                        break;
+                }
+            }
+        }
 
         internal static SortedSet<string> Find(int number) => FindEnum(typeof(UIGroup), number, Enum.GetName(typeof(UIGroup), number));
         internal static SortedSet<string> FindFloatText(int number, string name) => FindEnum(typeof(FloatTextGroup), number, Enum.GetName(typeof(FloatTextGroup), number) ?? name);
 
         private static SortedSet<string> FindEnum(Type kind, int number, string name) {
-            dirty = true;
             Rebuild();
             var result = new SortedSet<string>(uses.Where(use => use.kind == kind && use.number == number).Select(use => use.path), StringComparer.Ordinal);
             if (name != null) foreach (var path in CodeRename.Preview(kind, new[] { (name, "__RiseOnRemoved_" + number) }).Paths) result.Add(path);
@@ -70,7 +107,6 @@ namespace RiseOn.UI.Editor {
         }
 
         internal static SortedSet<string> FindElement(UISettings settings, UISettings.Element element) {
-            dirty = true;
             Rebuild();
             var types = UnityEditor.TypeCache.GetTypesDerivedFrom<UIElement>().Where(type => type.FullName == element.typeName
                 && type.Assembly.GetName().Name == element.assemblyName).ToHashSet();
@@ -81,7 +117,6 @@ namespace RiseOn.UI.Editor {
         }
 
         internal static IEnumerable<SettingsIssue> Issues(UISettings settings) {
-            if (dirty) return Array.Empty<SettingsIssue>();
             var serialized = JsonUtility.ToJson(settings);
             var validation = validations.GetValue(settings, _ => new Validation());
             if (validation.revision != revision || validation.settings != serialized) {
@@ -107,37 +142,98 @@ namespace RiseOn.UI.Editor {
             static SettingsIssue Issue(string message) => new(BuildTarget.NoTarget, true, message, "Open UI settings", UISettingsProvider.Open);
         }
 
+        // Builds and destructive actions cannot wait for the next editor change notification.
         internal static void Rebuild() {
-            if (!dirty) return;
-            var found = new List<Use>();
-            var loaded = new HashSet<Scene>();
+            files.Clear();
+            edited.Clear();
+            Invalidate();
+            while (Step()) { }
+        }
+
+        internal static bool Step() {
+            if (inventoryDirty) {
+                inventory ??= ScanFiles();
+                if (inventory.MoveNext()) return true;
+                inventory = null;
+                inventoryDirty = false;
+                publish = true;
+                return true;
+            }
+            if (edited.Count != 0) {
+                var guid = edited.First();
+                edited.Remove(guid);
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (files.Remove(path)) {
+                    ReadFile(path);
+                    publish = true;
+                }
+                return true;
+            }
+            if (scenesDirty) {
+                scenes ??= ScanScenes();
+                if (scenes.MoveNext()) return true;
+                scenes = null;
+                scenesDirty = false;
+                publish = true;
+            }
+            if (publish) {
+                var unique = new HashSet<(EntityId Owner, string Property, Type Kind)>();
+                uses = liveUses.Concat(files.Values.SelectMany(file => file.uses))
+                    .Where(use => unique.Add((use.owner, use.propertyPath, use.kind ?? typeof(ISerType)))).ToList();
+                revision++;
+                publish = false;
+                UISettingsValidation.Invalidate();
+            }
+            return false;
+        }
+
+        private static IEnumerable<(Scene scene, string path)> Loaded() {
             for (var i = 0; i < SceneManager.sceneCount; ++i) {
                 var scene = SceneManager.GetSceneAt(i);
-                if (!scene.isLoaded) continue;
-                loaded.Add(scene);
-                InspectScene(scene, scene.path, found);
+                if (scene.isLoaded) yield return (scene, scene.path);
             }
             var stage = PrefabStageUtility.GetCurrentPrefabStage();
-            if (stage != null && loaded.Add(stage.scene)) InspectScene(stage.scene, stage.assetPath, found);
+            if (stage != null) yield return (stage.scene, stage.assetPath);
+        }
+
+        private static IEnumerator ScanScenes() {
+            var found = new List<Use>();
+            foreach (var (scene, path) in Loaded()) {
+                InspectScene(scene, path, found);
+                yield return null;
+            }
+            liveUses = found;
+        }
+
+        private static IEnumerator ScanFiles() {
+            var loaded = Loaded().Select(item => item.path).ToHashSet();
+            var remaining = new HashSet<string>(files.Keys);
             foreach (var guid in AssetDatabase.FindAssets("t:Prefab t:ScriptableObject t:Scene")) {
+                yield return null;
                 var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) {
-                    if (Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Any(scene => scene.isLoaded && scene.path == path)) continue;
-                    var scene = EditorSceneManager.OpenPreviewScene(path);
-                    try { InspectScene(scene, path, found); } finally { EditorSceneManager.ClosePreviewScene(scene); }
-                } else foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path)) Inspect(asset, path, found);
+                if (loaded.Contains(path)) continue;
+                remaining.Remove(path);
+                ReadFile(path);
             }
-            var unique = new HashSet<(UnityEngine.EntityId Owner, string Property, Type Kind)>();
-            uses = found.Where(use => unique.Add((use.owner, use.propertyPath, use.kind ?? typeof(ISerType)))).ToList();
-            revision++;
-            dirty = false;
-            UISettingsValidation.Invalidate();
+            foreach (var path in remaining) files.Remove(path);
+        }
 
-            static void InspectScene(Scene scene, string path, List<Use> found) {
-                if (string.IsNullOrEmpty(path)) path = $"Unsaved scene {scene.name} ({scene.handle})";
-                foreach (var root in scene.GetRootGameObjects()) Inspect(root, path, found);
+        private static void ReadFile(string path) {
+            var hash = AssetDatabase.GetAssetDependencyHash(path);
+            if (files.TryGetValue(path, out var cached) && cached.hash == hash) return;
+            var found = new List<Use>();
+            if (path.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)) {
+                var scene = EditorSceneManager.OpenPreviewScene(path);
+                try { InspectScene(scene, path, found); } finally { EditorSceneManager.ClosePreviewScene(scene); }
+            } else {
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path)) Inspect(asset, path, found);
             }
+            files[path] = (hash, found);
+        }
 
+        private static void InspectScene(Scene scene, string path, List<Use> found) {
+            if (string.IsNullOrEmpty(path)) path = $"Unsaved scene {scene.name} ({scene.handle})";
+            foreach (var root in scene.GetRootGameObjects()) Inspect(root, path, found);
         }
 
         internal static void Inspect(Object asset, string path, List<Use> found) {
@@ -146,6 +242,8 @@ namespace RiseOn.UI.Editor {
                 foreach (var component in gameObject.GetComponentsInChildren<Component>(true)) Inspect(component, path, found);
                 return;
             }
+            if (asset is not (MonoBehaviour or ScriptableObject or ISupportsPrefabSerialization
+                or SerializedUnityObject or SerializedBehaviour or SerializedComponent)) return;
             inspecting?.Invoke("START " + asset.GetType().FullName + " " + path);
             using var serialized = new SerializedObject(asset);
             var owner = asset.GetEntityId();
@@ -167,6 +265,15 @@ namespace RiseOn.UI.Editor {
                     var entry = tree.GetPropertyAtUnityPath(property.propertyPath)?.ValueEntry;
                     var kind = entry?.TypeOfValue;
                     var memberPath = property.propertyPath;
+                    // Odin can omit a nested member when its managed parent references an ancestor.
+                    if (kind is null && possibleEnum && managed.Count != 0 && memberPath.LastIndexOf('.') is var dot && dot > 0) {
+                        using var parent = serialized.FindProperty(memberPath[..dot]);
+                        if (parent?.propertyType is SerializedPropertyType.ManagedReference) {
+                            const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance
+                                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                            kind = parent.managedReferenceValue?.GetType().GetField(property.name, fields)?.FieldType;
+                        }
+                    }
                     if (kind == typeof(UIGroup) || kind == typeof(FloatTextGroup)) {
                         found.Add(new Use { kind = kind, number = property.intValue, owner = owner,
                             propertyPath = memberPath.Replace(".Array.data[", "["), path = prefix + memberPath });

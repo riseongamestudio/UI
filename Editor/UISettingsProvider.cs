@@ -133,11 +133,15 @@ namespace RiseOn.UI.Editor {
 
             var drawn = false;
 
-            return new SettingsProvider(PagePath, SettingsScope.Project) {
+            SettingsProvider provider = null;
+
+            return provider = new SettingsProvider(PagePath, SettingsScope.Project) {
 
                 guiHandler = _ => {
 
                     using var page = SettingsPage.Begin();
+
+                    if (!drawn) UISettingsValidation.Activate(provider);
 
                     drawn = true;
 
@@ -145,9 +149,11 @@ namespace RiseOn.UI.Editor {
 
                 },
 
-                activateHandler = (_, _) => UISettingsValidation.Refresh(),
+                activateHandler = (_, _) => UISettingsValidation.Activate(provider),
 
                 deactivateHandler = () => {
+
+                    UISettingsValidation.Deactivate(provider);
 
                     if (drawn) Deactivate(Find());
 
@@ -220,11 +226,11 @@ namespace RiseOn.UI.Editor {
         internal static IEnumerable<SettingsIssue> Issues(UISettings settings) => Issues(settings, false);
 
         // AI collection omits the optional HUD delegate and cached scene-object usage scan.
-        internal static IEnumerable<SettingsIssue> Issues(UISettings settings, bool readOnlyAI) {
+        internal static IEnumerable<SettingsIssue> Issues(UISettings settings, bool readOnlyAI, bool forDraw = false) {
 
             foreach (var issue in UIPlatformRules.Issues()) yield return readOnlyAI ? UIIssueIdentity.Tag(issue, "platform.safe-area", "Android safe-area rendering is disabled. Enable Render outside safe area in Player settings.") : issue;
 
-            foreach (var issue in UIResourceRules.Issues(fresh: readOnlyAI)) yield return readOnlyAI ? UIIssueIdentity.Tag(issue, "resources.invalid", "UI Resources identities conflict or a package asset is stored in Resources. Review UI resource ownership.") : issue;
+            foreach (var issue in UIResourceRules.Issues(fresh: readOnlyAI, forDraw: forDraw)) yield return readOnlyAI ? UIIssueIdentity.Tag(issue, "resources.invalid", "UI Resources identities conflict or a package asset is stored in Resources. Review UI resource ownership.") : issue;
 
             foreach (var issue in UISceneSettings.Issues(settings, !readOnlyAI, fresh: readOnlyAI)) yield return readOnlyAI ? UIIssueIdentity.Tag(issue, "scene-preload.invalid", "A Scene adapter version or scene preload mapping is invalid. Review Scene preloads in UI settings.") : issue;
 
