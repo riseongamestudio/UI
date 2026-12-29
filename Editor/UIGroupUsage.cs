@@ -153,7 +153,8 @@ namespace RiseOn.UI.Editor {
         internal static bool Step() {
             if (inventoryDirty) {
                 inventory ??= ScanFiles();
-                if (inventory.MoveNext()) return true;
+                // An iterator that threw reports its end next time. Start over instead of publishing half a scan.
+                try { if (inventory.MoveNext()) return true; } catch { inventory = null; throw; }
                 inventory = null;
                 inventoryDirty = false;
                 publish = true;
@@ -171,7 +172,7 @@ namespace RiseOn.UI.Editor {
             }
             if (scenesDirty) {
                 scenes ??= ScanScenes();
-                if (scenes.MoveNext()) return true;
+                try { if (scenes.MoveNext()) return true; } catch { scenes = null; throw; }
                 scenes = null;
                 scenesDirty = false;
                 publish = true;
@@ -269,9 +270,9 @@ namespace RiseOn.UI.Editor {
                     if (kind is null && possibleEnum && managed.Count != 0 && memberPath.LastIndexOf('.') is var dot && dot > 0) {
                         using var parent = serialized.FindProperty(memberPath[..dot]);
                         if (parent?.propertyType is SerializedPropertyType.ManagedReference) {
-                            const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance
+                            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.Instance
                                 | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
-                            kind = parent.managedReferenceValue?.GetType().GetField(property.name, fields)?.FieldType;
+                            kind = parent.managedReferenceValue?.GetType().GetField(property.name, Fields)?.FieldType;
                         }
                     }
                     if (kind == typeof(UIGroup) || kind == typeof(FloatTextGroup)) {

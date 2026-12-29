@@ -58,7 +58,7 @@ namespace RiseOn.UI.Editor {
                 scan = null;
                 UISettingsValidation.Invalidate();
             });
-            return scan.MoveNext();
+            try { return scan.MoveNext(); } catch { scan = null; throw; }
         }
 
         internal static void Rebuild() {
