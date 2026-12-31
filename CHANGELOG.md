@@ -2,6 +2,10 @@
 
 All notable changes to `com.riseon.ui` are recorded here.
 
+## [4.1.3] - 2027-01-01
+
+- Player builds with the debug tools keep the bridge that hides the game's UI. Nothing refers to its assembly, so the build stripped it and the switch had no effect on a device.
+
 ## [4.1.2] - 2026-12-29
 
 - Fixed: Unity stopped for seconds after each object you moved, each save, import and script compile, because the package searched the whole project for uses of UI groups. It now searches only while its settings page is open, a little at a time, and reads again only the files that changed. Builds and removals still check everything.
